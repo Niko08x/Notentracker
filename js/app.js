@@ -8,7 +8,8 @@
   const {
     ALL_GRADE_TYPES,
     EVENT_TYPES,
-    DEFAULT_NSCS_THRESHOLDS
+    DEFAULT_NSCS_THRESHOLDS,
+    SYMBOL_OPTIONS
   } = global.HTLDefaults;
 
   const Calc = global.HTLCalculator;
@@ -24,6 +25,7 @@
     detailSortDesc: true,
     detailFilter: 'all',
     editingEntryId: null,
+    entryInputMode: null, // 'grade' | 'percent' | 'symbol'
     agendaStatusFilter: 'open', // 'all' | 'open' | 'done'
     agendaTypeFilter: 'all', // 'all' | 'exam' | 'task'
     agendaSubjectFilter: 'all',
@@ -172,6 +174,7 @@
     Charts.destroyChart();
     ui.view = view;
     ui.editingEntryId = null;
+    ui.entryInputMode = null;
     ui.detailFilter = 'all';
     if (view === 'subject') {
       ui.activeSubjectId = subjectId;
@@ -309,11 +312,22 @@
           }).join('') +
         '</div>';
 
+    // SVG GPA Gauge Ring berechnen (1.0 -> 100%, 5.0 -> 12%)
+    const ringRadius = 40;
+    const ringCircumference = 2 * Math.PI * ringRadius;
+    const ringFillRatio = summary.exactAverage !== null
+      ? Math.max(0.12, Math.min(1, 1 - ((summary.exactAverage - 1) / 4) * 0.88))
+      : 0;
+    const ringOffset = ringCircumference * (1 - ringFillRatio);
+    const gradedPct = summary.totalSubjects > 0
+      ? Math.round((summary.gradedCount / summary.totalSubjects) * 100)
+      : 0;
+
     container.innerHTML =
       '<div class="page-header">' +
         '<div>' +
           '<h1 class="page-title">Notenübersicht</h1>' +
-          '<p class="page-subtitle">Alle ' + state.subjects.length + ' HTL-Fächer mit automatischer Gewichtung und anteiliger Zwischenberechnung.</p>' +
+          '<p class="page-subtitle">Alle ' + state.subjects.length + ' HTL-Fächer mit automatischer Gewichtung, Prozent-, Symbol- &amp; Notenmodus.</p>' +
         '</div>' +
         '<div class="header-actions">' +
           '<button type="button" class="btn" id="btn-quick-add-event">+ Termin</button>' +
@@ -321,50 +335,64 @@
         '</div>' +
       '</div>' +
 
-      // KPI Strip
-      '<section class="kpi-grid" aria-label="Kennzahlen">' +
-        '<div class="kpi-card">' +
-          '<span class="kpi-label">Gesamtdurchschnitt</span>' +
-          '<div class="kpi-value-row">' +
-            '<span class="kpi-value tone-' + summary.tone + '">' + Calc.formatGrade(summary.exactAverage, 2) + '</span>' +
-            '<span class="badge badge-' + summary.statusTone + '">' + escapeHtml(summary.statusLabel) + '</span>' +
+      // Hero Banner: GPA Gauge Ring + 3 Stat Cards
+      '<section class="dashboard-hero" aria-label="Kennzahlen">' +
+        '<div class="hero-gpa-card">' +
+          '<div class="gpa-ring-wrap">' +
+            '<svg class="gpa-ring-svg" viewBox="0 0 96 96" aria-hidden="true">' +
+              '<circle class="gpa-ring-track" cx="48" cy="48" r="' + ringRadius + '"/>' +
+              '<circle class="gpa-ring-progress tone-' + summary.tone + '" cx="48" cy="48" r="' + ringRadius + '" ' +
+                'stroke-dasharray="' + ringCircumference.toFixed(1) + '" ' +
+                'stroke-dashoffset="' + ringOffset.toFixed(1) + '"/>' +
+            '</svg>' +
+            '<div class="gpa-ring-center">' +
+              '<span class="gpa-ring-val tone-' + summary.tone + '">' + Calc.formatGrade(summary.exactAverage, 2) + '</span>' +
+              '<span class="gpa-ring-sub">Schnitt</span>' +
+            '</div>' +
           '</div>' +
-          '<span class="kpi-meta">' +
-            (summary.certificateAverage !== null
-              ? 'Zeugnisschnitt (gerundet): <strong class="mono">' + Calc.formatGrade(summary.certificateAverage, 2) + '</strong>'
-              : 'Trage erste Noten ein') +
-          '</span>' +
+          '<div class="hero-gpa-details">' +
+            '<span class="kpi-label">Gesamtdurchschnitt</span>' +
+            '<div><span class="badge badge-' + summary.statusTone + '">' + escapeHtml(summary.statusLabel) + '</span></div>' +
+            '<span class="kpi-meta">' +
+              (summary.certificateAverage !== null
+                ? 'Zeugnisschnitt (gerundet): <strong class="mono">' + Calc.formatGrade(summary.certificateAverage, 2) + '</strong>'
+                : 'Trage erste Noten ein') +
+            '</span>' +
+          '</div>' +
         '</div>' +
 
-        '<div class="kpi-card">' +
-          '<span class="kpi-label">Bewertete Fächer</span>' +
-          '<div class="kpi-value-row">' +
-            '<span class="kpi-value">' + summary.gradedCount + '<span style="color:var(--text-muted);font-size:1.1rem"> / ' + summary.totalSubjects + '</span></span>' +
+        '<div class="hero-stat-grid">' +
+          '<div class="kpi-card">' +
+            '<span class="kpi-label">Bewertete Fächer</span>' +
+            '<div class="kpi-value-row">' +
+              '<span class="kpi-value">' + summary.gradedCount + '<span style="color:var(--text-muted);font-size:1.05rem"> / ' + summary.totalSubjects + '</span></span>' +
+            '</div>' +
+            '<div class="mini-progress-track"><div class="mini-progress-fill" style="width:' + gradedPct + '%"></div></div>' +
+            '<span class="kpi-meta">' + summary.totalEntries + ' eingetragene Leistungen</span>' +
           '</div>' +
-          '<span class="kpi-meta">' + summary.totalEntries + ' eingetragene Leistungen</span>' +
-        '</div>' +
 
-        '<div class="kpi-card">' +
-          '<span class="kpi-label">Nächster Termin</span>' +
-          (nextEvent
-            ? '<div class="kpi-value-row">' +
-                '<span class="kpi-value" style="font-size:1.1rem;font-family:var(--font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">' + escapeHtml(nextEvent.title) + '</span>' +
-              '</div>' +
-              '<span class="kpi-meta">' +
-                (nextEventSubj ? '<strong class="mono">' + escapeHtml(nextEventSubj.code) + '</strong> · ' : '') +
-                escapeHtml(formatDateDe(nextEvent.date)) + ' · ' + escapeHtml(getCountdownBadge(nextEvent.date, false).text) +
-              '</span>'
-            : '<div class="kpi-value-row"><span class="kpi-value tone-neutral" style="font-size:1.3rem">—</span></div>' +
-              '<span class="kpi-meta">Kein anstehender Termin</span>') +
-        '</div>' +
-
-        '<div class="kpi-card">' +
-          '<span class="kpi-label">Offene Termine &amp; To-Dos</span>' +
-          '<div class="kpi-value-row">' +
-            '<span class="kpi-value">' + openEvents.length + '</span>' +
-            '<button type="button" class="btn btn-sm btn-ghost" id="kpi-open-agenda" style="margin-left:auto">Agenda →</button>' +
+          '<div class="kpi-card">' +
+            '<span class="kpi-label">Nächster Termin</span>' +
+            (nextEvent
+              ? '<div class="kpi-value-row">' +
+                  '<span class="kpi-value" style="font-size:1.06rem;font-family:var(--font-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">' + escapeHtml(nextEvent.title) + '</span>' +
+                '</div>' +
+                '<span class="kpi-meta">' +
+                  (nextEventSubj ? '<strong class="mono">' + escapeHtml(nextEventSubj.code) + '</strong> · ' : '') +
+                  escapeHtml(formatDateDe(nextEvent.date)) + ' · ' + escapeHtml(getCountdownBadge(nextEvent.date, false).text) +
+                '</span>'
+              : '<div class="kpi-value-row"><span class="kpi-value tone-neutral" style="font-size:1.3rem">—</span></div>' +
+                '<span class="kpi-meta">Kein anstehender Termin</span>') +
           '</div>' +
-          '<span class="kpi-meta">' + state.events.filter(function (e) { return e.done; }).length + ' bereits erledigt</span>' +
+
+          '<div class="kpi-card">' +
+            '<span class="kpi-label">Offene Termine &amp; To-Dos</span>' +
+            '<div class="kpi-value-row">' +
+              '<span class="kpi-value">' + openEvents.length + '</span>' +
+              '<button type="button" class="btn btn-sm btn-ghost" id="kpi-open-agenda" style="margin-left:auto">Agenda →</button>' +
+            '</div>' +
+            '<span class="kpi-meta">' + state.events.filter(function (e) { return e.done; }).length + ' bereits erledigt</span>' +
+          '</div>' +
         '</div>' +
       '</section>' +
 
@@ -454,6 +482,7 @@
 
     if (subject.mode === 'fixed') {
       footerLeft = '<span class="badge ' + (calc.isOverridden ? 'badge-medium' : 'badge-good') + '">' + escapeHtml(calc.badgeText) + '</span>';
+      footerRight = '<span class="card-arrow" aria-hidden="true">→</span>';
     } else if (subject.mode === 'choice') {
       footerLeft = '<span class="badge badge-accent">Wunschnote / Selbstwahl</span>';
       footerRight =
@@ -466,22 +495,22 @@
         '</select>';
     } else if (subject.mode === 'percentage') {
       footerLeft = '<span class="badge badge-accent">100 % Protokolle</span>';
-      footerRight = '<span class="mono">' + calc.entryCount + ' Protokoll' + (calc.entryCount === 1 ? '' : 'e') + '</span>';
+      footerRight = '<span class="mono">' + calc.entryCount + ' Protokoll' + (calc.entryCount === 1 ? '' : 'e') + ' <span class="card-arrow" aria-hidden="true">→</span></span>';
     } else if (calc.pendingNotices && calc.pendingNotices.length > 0) {
       footerLeft = '<span class="badge badge-medium">' + escapeHtml(calc.pendingNotices[0]) + '</span>';
-      footerRight = '<span class="mono">' + calc.entryCount + ' Eintr.</span>';
+      footerRight = '<span class="mono">' + calc.entryCount + ' Eintr. <span class="card-arrow" aria-hidden="true">→</span></span>';
     } else if (subject.mode === 'combo') {
       footerLeft = '<span class="badge badge-neutral">Kombi-Fach</span>';
-      footerRight = '<span class="mono">' + calc.entryCount + ' Noten</span>';
+      footerRight = '<span class="mono">' + calc.entryCount + ' Noten <span class="card-arrow" aria-hidden="true">→</span></span>';
     } else {
       footerLeft = calc.isScaled
         ? '<span class="badge badge-neutral">Anteilig hochgerechnet</span>'
         : '<span>' + (calc.entryCount === 0 ? 'Noch keine Noten' : 'Vollständig gewichtet') + '</span>';
-      footerRight = '<span class="mono">' + calc.entryCount + ' ' + (calc.entryCount === 1 ? 'Note' : 'Noten') + '</span>';
+      footerRight = '<span class="mono">' + calc.entryCount + ' ' + (calc.entryCount === 1 ? 'Note' : 'Noten') + ' <span class="card-arrow" aria-hidden="true">→</span></span>';
     }
 
     return (
-      '<article class="subject-card" tabindex="0" role="button" data-open-subject="' + escapeHtml(subject.id) + '" aria-label="Fach ' + escapeHtml(subject.name) + ' öffnen">' +
+      '<article class="subject-card card-tone-' + calc.tone + '" tabindex="0" role="button" data-open-subject="' + escapeHtml(subject.id) + '" aria-label="Fach ' + escapeHtml(subject.name) + ' öffnen">' +
         '<div class="subject-card-top">' +
           '<div class="subject-id-group">' +
             '<span class="subject-code">' + escapeHtml(subject.code) + '</span>' +
@@ -879,82 +908,173 @@
       : null;
 
     const isEditing = Boolean(editingEntry);
-    const formTitle = isEditing ? 'Eintrag bearbeiten' : (subject.mode === 'percentage' ? 'Protokoll eintragen' : 'Neue Note eintragen');
+    const isPercentageSubj = subject.mode === 'percentage';
+    const formTitle = isEditing
+      ? 'Eintrag bearbeiten'
+      : (isPercentageSubj ? 'Protokoll eintragen' : 'Neue Leistung eintragen');
 
-    if (subject.mode === 'percentage') {
-      const topicVal = editingEntry ? editingEntry.topic : '';
-      const pctVal = editingEntry ? editingEntry.percent : '';
-      const dateVal = editingEntry ? editingEntry.date : todayIso();
-      const previewGrade = pctVal !== '' ? Calc.percentToGrade(Number(pctVal), subject.thresholds) : null;
+    const defaultInputMode = isEditing
+      ? (editingEntry.inputMode || (isPercentageSubj ? 'percent' : 'grade'))
+      : (ui.entryInputMode || (isPercentageSubj ? 'percent' : 'grade'));
 
-      return (
-        '<section class="panel">' +
-          '<div class="section-bar">' +
-            '<h2 class="section-title">' + formTitle + '</h2>' +
-            (isEditing ? '<span class="badge badge-medium">Bearbeitungsmodus</span>' : '') +
-          '</div>' +
-          '<form id="entry-form" novalidate>' +
-            '<div class="form-grid">' +
-              '<div class="form-field full">' +
-                '<label class="form-label" for="entry-topic">Protokollname / Thema</label>' +
-                '<input type="text" id="entry-topic" class="form-input" required placeholder="z. B. Protokoll 03 — VLAN &amp; Routing" value="' + escapeHtml(topicVal) + '">' +
-              '</div>' +
-              '<div class="form-field">' +
-                '<label class="form-label" for="entry-percent">Prozentwert (0–100 %)</label>' +
-                '<input type="number" id="entry-percent" class="form-input mono" required min="0" max="100" step="0.5" placeholder="z. B. 88" value="' + escapeHtml(pctVal) + '">' +
-                '<span class="form-hint" id="percent-grade-preview">' +
-                  (previewGrade !== null ? 'Entspricht Note ' + previewGrade : 'Wird automatisch in Note 1–5 umgerechnet') +
-                '</span>' +
-              '</div>' +
-              '<div class="form-field">' +
-                '<label class="form-label" for="entry-date">Datum</label>' +
-                '<input type="date" id="entry-date" class="form-input mono" required value="' + escapeHtml(dateVal) + '">' +
-              '</div>' +
-            '</div>' +
-            '<div class="form-actions">' +
-              '<button type="submit" class="btn btn-primary">' + (isEditing ? 'Änderungen speichern' : 'Protokoll speichern') + '</button>' +
-              (isEditing ? '<button type="button" class="btn btn-ghost" id="btn-cancel-edit">Abbrechen</button>' : '') +
-            '</div>' +
-          '</form>' +
-        '</section>'
-      );
-    }
-
-    // Weighted & Combo Form
-    const defaultPartId = subject.mode === 'combo'
-      ? (editingEntry ? editingEntry.partId : subject.parts[0].id)
-      : null;
-
-    const activeCategories = subject.mode === 'combo'
-      ? (subject.parts.find(function (p) { return p.id === defaultPartId; }) || subject.parts[0]).categories
-      : subject.categories;
-
-    const defaultCatId = editingEntry ? editingEntry.categoryId : activeCategories[0].id;
-    const selectedCat = activeCategories.find(function (c) { return c.id === defaultCatId; }) || activeCategories[0];
-    const defaultType = editingEntry ? editingEntry.type : (selectedCat.types && selectedCat.types[0] ? selectedCat.types[0] : 'Test');
-    const defaultGrade = editingEntry ? editingEntry.grade : 1;
+    const thresholds = subject.thresholds || DEFAULT_NSCS_THRESHOLDS;
     const defaultDate = editingEntry ? editingEntry.date : todayIso();
     const defaultTopic = editingEntry ? editingEntry.topic : '';
-    const defaultWeight = editingEntry && editingEntry.weight ? editingEntry.weight : 1;
 
-    const showWeightField = activeCategories.some(function (c) { return c.supportsEntryWeight; }) || (editingEntry && editingEntry.weight && editingEntry.weight !== 1);
+    // Werte für die 3 Eingabemodi vorbelegen
+    const defaultGrade = editingEntry && typeof editingEntry.grade === 'number'
+      ? editingEntry.grade
+      : (editingEntry && typeof editingEntry.percent === 'number'
+          ? Calc.percentToGrade(editingEntry.percent, thresholds)
+          : 1);
 
-    const partFieldHtml = subject.mode === 'combo'
-      ? '<div class="form-field full">' +
-          '<label class="form-label" for="entry-part">Teilfach</label>' +
-          '<select id="entry-part" class="form-select">' +
-            subject.parts.map(function (p) {
-              return '<option value="' + escapeHtml(p.id) + '"' + (p.id === defaultPartId ? ' selected' : '') + '>' + escapeHtml(p.name) + ' (' + p.weight + ' %)</option>';
-            }).join('') +
-          '</select>' +
-        '</div>'
+    const defaultPercent = editingEntry && typeof editingEntry.percent === 'number'
+      ? editingEntry.percent
       : '';
 
-    const categoryOptionsHtml = activeCategories.map(function (c) {
-      return '<option value="' + escapeHtml(c.id) + '"' + (c.id === selectedCat.id ? ' selected' : '') + '>' + escapeHtml(c.name) + ' (' + c.weight + ' %)</option>';
-    }).join('');
+    const defaultPointsReached = editingEntry && editingEntry.pointsReached !== undefined
+      ? editingEntry.pointsReached
+      : '';
 
-    const typeOptions = buildTypeOptionsForCategory(selectedCat, defaultType);
+    const defaultPointsMax = editingEntry && editingEntry.pointsMax !== undefined
+      ? editingEntry.pointsMax
+      : '';
+
+    const defaultSymbol = editingEntry && editingEntry.symbol
+      ? editingEntry.symbol
+      : '+';
+
+    const defaultSymbolGrade = editingEntry && editingEntry.inputMode === 'symbol' && typeof editingEntry.grade === 'number'
+      ? editingEntry.grade
+      : (SYMBOL_OPTIONS.find(function (o) { return o.symbol === defaultSymbol; }) || SYMBOL_OPTIONS[0]).grade;
+
+    const pctPreviewGrade = defaultPercent !== '' ? Calc.percentToGrade(Number(defaultPercent), thresholds) : null;
+    const pctPreviewTone = pctPreviewGrade !== null ? Calc.getGradeTone(pctPreviewGrade) : 'neutral';
+
+    // Segmented Mode Switcher (Note | Prozent | + o -)
+    const modeSwitchHtml =
+      '<input type="hidden" id="entry-input-mode" value="' + escapeHtml(defaultInputMode) + '">' +
+      '<div class="mode-switch" role="tablist" aria-label="Bewertungsformat wählen">' +
+        '<button type="button" role="tab" class="mode-switch-btn' + (defaultInputMode === 'grade' ? ' active' : '') + '" data-input-mode="grade" aria-selected="' + (defaultInputMode === 'grade') + '">Note (1–5)</button>' +
+        '<button type="button" role="tab" class="mode-switch-btn' + (defaultInputMode === 'percent' ? ' active' : '') + '" data-input-mode="percent" aria-selected="' + (defaultInputMode === 'percent') + '">Prozent (%)</button>' +
+        '<button type="button" role="tab" class="mode-switch-btn' + (defaultInputMode === 'symbol' ? ' active' : '') + '" data-input-mode="symbol" aria-selected="' + (defaultInputMode === 'symbol') + '">+ / o / -</button>' +
+      '</div>';
+
+    // Panel 1: Klassische Note (1–5)
+    const gradePanelHtml =
+      '<div id="scoring-panel-grade" style="' + (defaultInputMode === 'grade' ? '' : 'display:none') + '">' +
+        '<label class="form-label" for="entry-grade">Note (1–5)</label>' +
+        '<div class="quick-grades" role="group" aria-label="Schnellauswahl Note 1 bis 5" style="margin-top:5px">' +
+          [1, 2, 3, 4, 5].map(function (n) {
+            return '<button type="button" class="quick-grade-btn' + (Number(defaultGrade) === n ? ' active' : '') + '" data-quick-grade="' + n + '">' + n + '</button>';
+          }).join('') +
+        '</div>' +
+        '<input type="number" id="entry-grade" class="form-input mono" style="margin-top:7px" min="1" max="5" step="0.25" value="' + escapeHtml(defaultGrade) + '" placeholder="1 bis 5 (z. B. 1.5 möglich)">' +
+        (isPercentageSubj
+          ? '<span class="form-hint" id="grade-percent-preview" style="display:block;margin-top:5px">Wird in NSCS automatisch auf ca. ' + Calc.formatPercent(Calc.gradeToPercent(defaultGrade, thresholds), 1) + ' umgerechnet</span>'
+          : '') +
+      '</div>';
+
+    // Panel 2: Prozent (%) + Punkterechner
+    const percentPanelHtml =
+      '<div id="scoring-panel-percent" style="' + (defaultInputMode === 'percent' ? '' : 'display:none') + '">' +
+        '<label class="form-label" for="entry-percent">Prozentwert (0–100 %)</label>' +
+        '<input type="number" id="entry-percent" class="form-input mono" style="margin-top:5px" min="0" max="100" step="0.5" placeholder="z. B. 86,5" value="' + escapeHtml(defaultPercent) + '">' +
+        '<div class="points-calc-row">' +
+          '<input type="number" id="entry-points-reached" class="form-input mono" min="0" step="0.5" placeholder="Erreichte Pkt." value="' + escapeHtml(defaultPointsReached) + '" aria-label="Erreichte Punkte">' +
+          '<span class="points-slash">/</span>' +
+          '<input type="number" id="entry-points-max" class="form-input mono" min="0.5" step="0.5" placeholder="Max. Pkt. (opt.)" value="' + escapeHtml(defaultPointsMax) + '" aria-label="Maximale Punkte">' +
+        '</div>' +
+        '<div class="percent-live-box">' +
+          '<span class="form-hint" id="percent-scale-hint">Schlüssel: 1 ≥ ' + thresholds.grade1 + '% · 2 ≥ ' + thresholds.grade2 + '% · 3 ≥ ' + thresholds.grade3 + '% · 4 ≥ ' + thresholds.grade4 + '%</span>' +
+          '<span class="badge badge-' + pctPreviewTone + ' mono" id="percent-grade-preview">' +
+            (pctPreviewGrade !== null ? 'Note ' + pctPreviewGrade : '—') +
+          '</span>' +
+        '</div>' +
+      '</div>';
+
+    // Panel 3: + / +o / o / o- / -
+    const symbolPanelHtml =
+      '<div id="scoring-panel-symbol" style="' + (defaultInputMode === 'symbol' ? '' : 'display:none') + '">' +
+        '<input type="hidden" id="entry-symbol" value="' + escapeHtml(defaultSymbol) + '">' +
+        '<label class="form-label">Bewertung mit + / o / -</label>' +
+        '<div class="symbol-grid" role="group" aria-label="Symbolbewertung wählen" style="margin-top:6px">' +
+          SYMBOL_OPTIONS.map(function (opt) {
+            const isSel = opt.symbol === defaultSymbol;
+            return (
+              '<button type="button" class="symbol-btn sym-' + opt.tone + (isSel ? ' active' : '') + '" data-pick-symbol="' + escapeHtml(opt.symbol) + '" data-symbol-grade="' + opt.grade + '" title="' + escapeHtml(opt.label) + '">' +
+                '<span class="symbol-char">' + escapeHtml(opt.symbol) + '</span>' +
+                '<span class="symbol-sub">Note ' + opt.grade + '</span>' +
+              '</button>'
+            );
+          }).join('') +
+        '</div>' +
+        '<div class="percent-live-box" style="margin-top:9px">' +
+          '<label class="form-hint" for="entry-symbol-grade" style="margin:0">Notenwert (anpassbar):</label>' +
+          '<input type="number" id="entry-symbol-grade" class="form-input mono" style="width:92px;padding:5px 8px;text-align:center" min="1" max="5" step="0.25" value="' + escapeHtml(defaultSymbolGrade) + '">' +
+        '</div>' +
+      '</div>';
+
+    // Zusatzfelder je nach Fach-Typ (Weighted / Combo vs NSCS Percentage)
+    let contextFieldsHtml = '';
+    let weightFieldHtml = '';
+
+    if (!isPercentageSubj) {
+      const defaultPartId = subject.mode === 'combo'
+        ? (editingEntry ? editingEntry.partId : subject.parts[0].id)
+        : null;
+
+      const activeCategories = subject.mode === 'combo'
+        ? (subject.parts.find(function (p) { return p.id === defaultPartId; }) || subject.parts[0]).categories
+        : subject.categories;
+
+      const defaultCatId = editingEntry ? editingEntry.categoryId : activeCategories[0].id;
+      const selectedCat = activeCategories.find(function (c) { return c.id === defaultCatId; }) || activeCategories[0];
+      const defaultType = editingEntry ? editingEntry.type : (selectedCat.types && selectedCat.types[0] ? selectedCat.types[0] : 'Test');
+      const defaultWeight = editingEntry && editingEntry.weight ? editingEntry.weight : 1;
+      const showWeightField = activeCategories.some(function (c) { return c.supportsEntryWeight; }) || (editingEntry && editingEntry.weight && editingEntry.weight !== 1);
+
+      const partFieldHtml = subject.mode === 'combo'
+        ? '<div class="form-field full">' +
+            '<label class="form-label" for="entry-part">Teilfach</label>' +
+            '<select id="entry-part" class="form-select">' +
+              subject.parts.map(function (p) {
+                return '<option value="' + escapeHtml(p.id) + '"' + (p.id === defaultPartId ? ' selected' : '') + '>' + escapeHtml(p.name) + ' (' + p.weight + ' %)</option>';
+              }).join('') +
+            '</select>' +
+          '</div>'
+        : '';
+
+      const categoryOptionsHtml = activeCategories.map(function (c) {
+        return '<option value="' + escapeHtml(c.id) + '"' + (c.id === selectedCat.id ? ' selected' : '') + '>' + escapeHtml(c.name) + ' (' + c.weight + ' %)</option>';
+      }).join('');
+
+      const typeOptions = buildTypeOptionsForCategory(selectedCat, defaultType);
+
+      contextFieldsHtml =
+        partFieldHtml +
+        '<div class="form-field">' +
+          '<label class="form-label" for="entry-category">Kategorie (Gewichtung)</label>' +
+          '<select id="entry-category" class="form-select">' + categoryOptionsHtml + '</select>' +
+        '</div>' +
+        '<div class="form-field">' +
+          '<label class="form-label" for="entry-type">Leistungstyp</label>' +
+          '<select id="entry-type" class="form-select">' + typeOptions + '</select>' +
+        '</div>';
+
+      if (showWeightField) {
+        weightFieldHtml =
+          '<div class="form-field" id="entry-weight-wrap" style="' + (selectedCat.supportsEntryWeight || (editingEntry && editingEntry.weight && editingEntry.weight !== 1) ? '' : 'display:none') + '">' +
+            '<label class="form-label" for="entry-weight">Gewicht innerhalb Kategorie</label>' +
+            '<select id="entry-weight" class="form-select">' +
+              '<option value="1"' + (defaultWeight === 1 ? ' selected' : '') + '>1× Standard (z. B. Mitarbeit)</option>' +
+              '<option value="1.5"' + (defaultWeight === 1.5 ? ' selected' : '') + '>1,5× Erhöht (z. B. SMÜ/Referat)</option>' +
+              '<option value="2"' + (defaultWeight === 2 ? ' selected' : '') + '>2× Doppelt (z. B. Test)</option>' +
+              '<option value="3"' + (defaultWeight === 3 ? ' selected' : '') + '>3× Dreifach</option>' +
+            '</select>' +
+          '</div>';
+      }
+    }
 
     return (
       '<section class="panel">' +
@@ -963,47 +1083,26 @@
           (isEditing ? '<span class="badge badge-medium">Bearbeitungsmodus</span>' : '') +
         '</div>' +
         '<form id="entry-form" novalidate>' +
+          modeSwitchHtml +
           '<div class="form-grid">' +
-            partFieldHtml +
-            '<div class="form-field">' +
-              '<label class="form-label" for="entry-category">Kategorie (Gewichtung)</label>' +
-              '<select id="entry-category" class="form-select">' + categoryOptionsHtml + '</select>' +
-            '</div>' +
-            '<div class="form-field">' +
-              '<label class="form-label" for="entry-type">Leistungstyp</label>' +
-              '<select id="entry-type" class="form-select">' + typeOptions + '</select>' +
-            '</div>' +
+            contextFieldsHtml +
             '<div class="form-field full">' +
-              '<label class="form-label" for="entry-grade">Note (1–5)</label>' +
-              '<div class="quick-grades" role="group" aria-label="Schnellauswahl Note 1 bis 5">' +
-                [1, 2, 3, 4, 5].map(function (n) {
-                  return '<button type="button" class="quick-grade-btn' + (Number(defaultGrade) === n ? ' active' : '') + '" data-quick-grade="' + n + '">' + n + '</button>';
-                }).join('') +
-              '</div>' +
-              '<input type="number" id="entry-grade" class="form-input mono" style="margin-top:6px" required min="1" max="5" step="0.25" value="' + escapeHtml(defaultGrade) + '" placeholder="1 bis 5 (z. B. 1.5 möglich)">' +
+              gradePanelHtml +
+              percentPanelHtml +
+              symbolPanelHtml +
             '</div>' +
             '<div class="form-field">' +
               '<label class="form-label" for="entry-date">Datum</label>' +
               '<input type="date" id="entry-date" class="form-input mono" required value="' + escapeHtml(defaultDate) + '">' +
             '</div>' +
-            (showWeightField
-              ? '<div class="form-field" id="entry-weight-wrap" style="' + (selectedCat.supportsEntryWeight || (editingEntry && editingEntry.weight && editingEntry.weight !== 1) ? '' : 'display:none') + '">' +
-                  '<label class="form-label" for="entry-weight">Gewicht innerhalb Kategorie</label>' +
-                  '<select id="entry-weight" class="form-select">' +
-                    '<option value="1"' + (defaultWeight === 1 ? ' selected' : '') + '>1× Standard (z. B. Mitarbeit)</option>' +
-                    '<option value="1.5"' + (defaultWeight === 1.5 ? ' selected' : '') + '>1,5× Erhöht (z. B. SMÜ/Referat)</option>' +
-                    '<option value="2"' + (defaultWeight === 2 ? ' selected' : '') + '>2× Doppelt (z. B. Test)</option>' +
-                    '<option value="3"' + (defaultWeight === 3 ? ' selected' : '') + '>3× Dreifach</option>' +
-                  '</select>' +
-                '</div>'
-              : '') +
+            weightFieldHtml +
             '<div class="form-field full">' +
-              '<label class="form-label" for="entry-topic">Thema / Bezeichnung</label>' +
-              '<input type="text" id="entry-topic" class="form-input" placeholder="z. B. 1. PLF — Objektorientierung" value="' + escapeHtml(defaultTopic) + '">' +
+              '<label class="form-label" for="entry-topic">' + (isPercentageSubj ? 'Protokollname / Thema' : 'Thema / Bezeichnung') + '</label>' +
+              '<input type="text" id="entry-topic" class="form-input" placeholder="' + (isPercentageSubj ? 'z. B. Protokoll 03 — VLAN &amp; Routing' : 'z. B. 1. PLF — Objektorientierung') + '" value="' + escapeHtml(defaultTopic) + '">' +
             '</div>' +
           '</div>' +
           '<div class="form-actions">' +
-            '<button type="submit" class="btn btn-primary">' + (isEditing ? 'Änderungen speichern' : 'Note speichern') + '</button>' +
+            '<button type="submit" class="btn btn-primary">' + (isEditing ? 'Änderungen speichern' : (isPercentageSubj ? 'Protokoll speichern' : 'Eintrag speichern')) + '</button>' +
             (isEditing ? '<button type="button" class="btn btn-ghost" id="btn-cancel-edit">Abbrechen</button>' : '') +
           '</div>' +
         '</form>' +
@@ -1107,7 +1206,7 @@
               (subject.mode !== 'percentage' ? '<th>Kategorie / Typ</th>' : '<th>Typ</th>') +
               '<th>Thema</th>' +
               (hasWeights ? '<th>Faktor</th>' : '') +
-              '<th>' + (subject.mode === 'percentage' ? 'Ergebnis' : 'Note') + '</th>' +
+              '<th>Ergebnis</th>' +
               '<th style="text-align:right">Aktionen</th>' +
             '</tr></thead>' +
             '<tbody>' +
@@ -1124,17 +1223,39 @@
                   catName = cat ? cat.name : '';
                 }
 
+                const effGrade = subject.mode === 'percentage'
+                  ? Calc.percentToGrade(entry.percent, subject.thresholds)
+                  : Calc.resolveEntryGrade(entry, subject.thresholds);
+                const tone = Calc.getGradeTone(effGrade);
+
                 let scoreHtml = '';
                 if (subject.mode === 'percentage') {
-                  const g = Calc.percentToGrade(entry.percent, subject.thresholds);
-                  const tone = Calc.getGradeTone(g);
+                  const symTag = entry.inputMode === 'symbol' && entry.symbol ? ' (' + escapeHtml(entry.symbol) + ')' : '';
+                  const ptsTag = entry.pointsReached !== undefined && entry.pointsMax !== undefined
+                    ? ' <span style="color:var(--text-muted);font-size:0.75rem" class="mono">' + entry.pointsReached + '/' + entry.pointsMax + ' Pkt</span>'
+                    : '';
                   scoreHtml =
                     '<span class="badge badge-' + tone + ' mono">' +
-                      Calc.formatPercent(entry.percent, 1) + ' → ' + g +
+                      Calc.formatPercent(entry.percent, 1) + ' → ' + effGrade + symTag +
+                    '</span>' + ptsTag;
+                } else if (entry.inputMode === 'percent' && typeof entry.percent === 'number') {
+                  const ptsTag = entry.pointsReached !== undefined && entry.pointsMax !== undefined
+                    ? ' <span style="color:var(--text-muted);font-size:0.75rem" class="mono">' + entry.pointsReached + '/' + entry.pointsMax + ' Pkt</span>'
+                    : '';
+                  scoreHtml =
+                    '<span class="badge badge-' + tone + ' mono">' +
+                      Calc.formatPercent(entry.percent, 1) + ' → ' + effGrade +
+                    '</span>' + ptsTag;
+                } else if (entry.inputMode === 'symbol' && entry.symbol) {
+                  scoreHtml =
+                    '<span class="badge badge-' + tone + ' mono">' +
+                      escapeHtml(entry.symbol) + ' (' + Calc.formatGrade(effGrade, Number.isInteger(effGrade) ? 0 : 2) + ')' +
                     '</span>';
                 } else {
-                  const tone = Calc.getGradeTone(entry.grade);
-                  scoreHtml = '<span class="badge badge-' + tone + ' mono">' + Calc.formatGrade(entry.grade, Number.isInteger(entry.grade) ? 0 : 2) + '</span>';
+                  scoreHtml =
+                    '<span class="badge badge-' + tone + ' mono">' +
+                      Calc.formatGrade(effGrade, Number.isInteger(effGrade) ? 0 : 2) +
+                    '</span>';
                 }
 
                 return (
@@ -1260,26 +1381,89 @@
     // Entry form interactions
     const entryForm = container.querySelector('#entry-form');
     if (entryForm) {
+      const modeHidden = entryForm.querySelector('#entry-input-mode');
+      const modeButtons = entryForm.querySelectorAll('[data-input-mode]');
+      const panelGrade = entryForm.querySelector('#scoring-panel-grade');
+      const panelPercent = entryForm.querySelector('#scoring-panel-percent');
+      const panelSymbol = entryForm.querySelector('#scoring-panel-symbol');
+
       const partSelect = entryForm.querySelector('#entry-part');
       const catSelect = entryForm.querySelector('#entry-category');
       const typeSelect = entryForm.querySelector('#entry-type');
       const gradeInput = entryForm.querySelector('#entry-grade');
+      const gradePercentPreview = entryForm.querySelector('#grade-percent-preview');
       const weightSelect = entryForm.querySelector('#entry-weight');
       const weightWrap = entryForm.querySelector('#entry-weight-wrap');
       const percentInput = entryForm.querySelector('#entry-percent');
+      const ptsReachedInput = entryForm.querySelector('#entry-points-reached');
+      const ptsMaxInput = entryForm.querySelector('#entry-points-max');
       const percentPreview = entryForm.querySelector('#percent-grade-preview');
+      const symbolHidden = entryForm.querySelector('#entry-symbol');
+      const symbolGradeInput = entryForm.querySelector('#entry-symbol-grade');
+      const symbolBtns = entryForm.querySelectorAll('[data-pick-symbol]');
 
-      if (percentInput && percentPreview) {
-        percentInput.addEventListener('input', function () {
-          const val = parseFloat(percentInput.value);
-          if (!Number.isNaN(val) && val >= 0 && val <= 100) {
-            const g = Calc.percentToGrade(val, subject.thresholds);
-            percentPreview.textContent = 'Entspricht aktuell Note ' + g;
-          } else {
-            percentPreview.textContent = 'Wert zwischen 0 und 100 % eingeben';
-          }
+      // Segmented Switcher (Note | Prozent | + o -)
+      modeButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const nextMode = btn.getAttribute('data-input-mode');
+          ui.entryInputMode = nextMode;
+          if (modeHidden) modeHidden.value = nextMode;
+          modeButtons.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          if (panelGrade) panelGrade.style.display = nextMode === 'grade' ? '' : 'none';
+          if (panelPercent) panelPercent.style.display = nextMode === 'percent' ? '' : 'none';
+          if (panelSymbol) panelSymbol.style.display = nextMode === 'symbol' ? '' : 'none';
         });
+      });
+
+      // Live Prozent-Vorschau + Punkterechner
+      function refreshPercentPreview() {
+        if (!percentInput || !percentPreview) return;
+        const val = parseFloat(percentInput.value);
+        if (!Number.isNaN(val) && val >= 0 && val <= 100) {
+          const g = Calc.percentToGrade(val, subject.thresholds);
+          const tone = Calc.getGradeTone(g);
+          percentPreview.className = 'badge badge-' + tone + ' mono';
+          percentPreview.textContent = 'Note ' + g;
+        } else {
+          percentPreview.className = 'badge badge-neutral mono';
+          percentPreview.textContent = '—';
+        }
       }
+
+      if (percentInput) {
+        percentInput.addEventListener('input', refreshPercentPreview);
+      }
+
+      function recalcFromPoints() {
+        if (!ptsReachedInput || !ptsMaxInput || !percentInput) return;
+        const reached = parseFloat(ptsReachedInput.value);
+        const max = parseFloat(ptsMaxInput.value);
+        if (!Number.isNaN(reached) && !Number.isNaN(max) && max > 0 && reached >= 0) {
+          const pct = Math.min(100, Math.max(0, Calc.roundTo((reached / max) * 100, 1)));
+          percentInput.value = String(pct);
+          refreshPercentPreview();
+        }
+      }
+
+      if (ptsReachedInput && ptsMaxInput) {
+        ptsReachedInput.addEventListener('input', recalcFromPoints);
+        ptsMaxInput.addEventListener('input', recalcFromPoints);
+      }
+
+      // Symbol-Buttons (+ / +o / o / o- / -)
+      symbolBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const sym = btn.getAttribute('data-pick-symbol');
+          const g = btn.getAttribute('data-symbol-grade');
+          if (symbolHidden) symbolHidden.value = sym;
+          if (symbolGradeInput) symbolGradeInput.value = g;
+          symbolBtns.forEach(function (b) { b.classList.toggle('active', b === btn); });
+        });
+      });
 
       if (partSelect && catSelect && typeSelect) {
         partSelect.addEventListener('change', function () {
@@ -1321,11 +1505,19 @@
 
       if (gradeInput) {
         const quickBtns = entryForm.querySelectorAll('[data-quick-grade]');
+        const updateGradePctPreview = function () {
+          if (!gradePercentPreview) return;
+          const num = parseFloat(gradeInput.value);
+          if (!Number.isNaN(num) && num >= 1 && num <= 5) {
+            gradePercentPreview.textContent = 'Wird in NSCS automatisch auf ca. ' + Calc.formatPercent(Calc.gradeToPercent(num, subject.thresholds), 1) + ' umgerechnet';
+          }
+        };
         quickBtns.forEach(function (btn) {
           btn.addEventListener('click', function () {
             const val = btn.getAttribute('data-quick-grade');
             gradeInput.value = val;
             quickBtns.forEach(function (b) { b.classList.toggle('active', b === btn); });
+            updateGradePctPreview();
           });
         });
         gradeInput.addEventListener('input', function () {
@@ -1333,6 +1525,7 @@
           quickBtns.forEach(function (b) {
             b.classList.toggle('active', Number(b.getAttribute('data-quick-grade')) === num);
           });
+          updateGradePctPreview();
         });
       }
 
@@ -1340,6 +1533,7 @@
       if (cancelEditBtn) {
         cancelEditBtn.addEventListener('click', function () {
           ui.editingEntryId = null;
+          ui.entryInputMode = null;
           render();
         });
       }
@@ -1369,7 +1563,10 @@
 
     container.querySelectorAll('[data-edit-entry]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        ui.editingEntryId = btn.getAttribute('data-edit-entry');
+        const entryId = btn.getAttribute('data-edit-entry');
+        const ent = subject.entries.find(function (e) { return e.id === entryId; });
+        ui.editingEntryId = entryId;
+        ui.entryInputMode = ent && ent.inputMode ? ent.inputMode : (subject.mode === 'percentage' ? 'percent' : 'grade');
         render();
         const formEl = document.getElementById('entry-form');
         if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1380,7 +1577,10 @@
       btn.addEventListener('click', function () {
         const id = btn.getAttribute('data-delete-entry');
         subject.entries = subject.entries.filter(function (ent) { return ent.id !== id; });
-        if (ui.editingEntryId === id) ui.editingEntryId = null;
+        if (ui.editingEntryId === id) {
+          ui.editingEntryId = null;
+          ui.entryInputMode = null;
+        }
         persist();
         render();
         showToast('Eintrag gelöscht.', 'good');
@@ -1397,39 +1597,85 @@
   }
 
   function handleSaveEntry(subject, form) {
+    const inputMode = (form.querySelector('#entry-input-mode') || { value: 'grade' }).value;
     const dateVal = form.querySelector('#entry-date').value || todayIso();
     const topicVal = (form.querySelector('#entry-topic').value || '').trim();
+    const thresholds = subject.thresholds || DEFAULT_NSCS_THRESHOLDS;
 
-    let payload;
-    if (subject.mode === 'percentage') {
+    let gradeVal = null;
+    let percentVal = null;
+    let symbolVal = null;
+    let pointsReached = undefined;
+    let pointsMax = undefined;
+
+    if (inputMode === 'percent') {
       const rawPct = parseFloat(form.querySelector('#entry-percent').value);
       if (Number.isNaN(rawPct) || rawPct < 0 || rawPct > 100) {
-        showToast('Bitte einen gültigen Prozentwert zwischen 0 und 100 eingeben.', 'critical');
+        showToast('Bitte einen gültigen Prozentwert zwischen 0 und 100 % eingeben.', 'critical');
         return;
       }
-      payload = {
-        date: dateVal,
-        type: 'Protokoll',
-        topic: topicVal || 'Protokoll',
-        percent: rawPct
-      };
+      percentVal = rawPct;
+      gradeVal = Calc.percentToGrade(rawPct, thresholds);
+
+      const ptsR = parseFloat(form.querySelector('#entry-points-reached').value);
+      const ptsM = parseFloat(form.querySelector('#entry-points-max').value);
+      if (!Number.isNaN(ptsR) && !Number.isNaN(ptsM) && ptsM > 0) {
+        pointsReached = ptsR;
+        pointsMax = ptsM;
+      }
+    } else if (inputMode === 'symbol') {
+      symbolVal = (form.querySelector('#entry-symbol') || { value: '+' }).value || '+';
+      const rawSymGrade = parseFloat(form.querySelector('#entry-symbol-grade').value);
+      if (Number.isNaN(rawSymGrade) || rawSymGrade < 1 || rawSymGrade > 5) {
+        showToast('Bitte einen gültigen Notenwert (1–5) für das Symbol eingeben.', 'critical');
+        return;
+      }
+      gradeVal = rawSymGrade;
+      if (subject.mode === 'percentage') {
+        percentVal = Calc.gradeToPercent(gradeVal, thresholds);
+      }
     } else {
       const rawGrade = parseFloat(form.querySelector('#entry-grade').value);
       if (Number.isNaN(rawGrade) || rawGrade < 1 || rawGrade > 5) {
         showToast('Bitte eine gültige Note zwischen 1 und 5 eingeben.', 'critical');
         return;
       }
+      gradeVal = rawGrade;
+      if (subject.mode === 'percentage') {
+        percentVal = Calc.gradeToPercent(gradeVal, thresholds);
+      }
+    }
+
+    let payload;
+    if (subject.mode === 'percentage') {
+      payload = {
+        inputMode: inputMode,
+        date: dateVal,
+        type: 'Protokoll',
+        topic: topicVal || 'Protokoll',
+        percent: percentVal,
+        grade: gradeVal,
+        symbol: symbolVal || undefined,
+        pointsReached: pointsReached,
+        pointsMax: pointsMax
+      };
+    } else {
       const catId = form.querySelector('#entry-category').value;
       const typeVal = form.querySelector('#entry-type').value;
       const weightEl = form.querySelector('#entry-weight');
       const weightVal = weightEl ? parseFloat(weightEl.value) || 1 : 1;
 
       payload = {
+        inputMode: inputMode,
         date: dateVal,
         categoryId: catId,
         type: typeVal,
         topic: topicVal,
-        grade: rawGrade,
+        grade: gradeVal,
+        percent: percentVal !== null ? percentVal : undefined,
+        symbol: symbolVal || undefined,
+        pointsReached: pointsReached,
+        pointsMax: pointsMax,
         weight: weightVal
       };
       if (subject.mode === 'combo') {
@@ -1440,21 +1686,31 @@
     if (ui.editingEntryId) {
       const idx = subject.entries.findIndex(function (e) { return e.id === ui.editingEntryId; });
       if (idx !== -1) {
-        subject.entries[idx] = Object.assign({}, subject.entries[idx], payload);
+        const updated = Object.assign(
+          { id: subject.entries[idx].id, createdAt: subject.entries[idx].createdAt },
+          payload
+        );
+        // Ungenutzte optionale Felder entfernen
+        Object.keys(updated).forEach(function (k) {
+          if (updated[k] === undefined) delete updated[k];
+        });
+        subject.entries[idx] = updated;
       }
       ui.editingEntryId = null;
       showToast('Eintrag aktualisiert.', 'good');
     } else {
-      subject.entries.push(
-        Object.assign(
-          {
-            id: Storage.generateId('ent'),
-            createdAt: new Date().toISOString()
-          },
-          payload
-        )
+      const freshEntry = Object.assign(
+        {
+          id: Storage.generateId('ent'),
+          createdAt: new Date().toISOString()
+        },
+        payload
       );
-      showToast(subject.mode === 'percentage' ? 'Protokoll eingetragen.' : 'Note gespeichert.', 'good');
+      Object.keys(freshEntry).forEach(function (k) {
+        if (freshEntry[k] === undefined) delete freshEntry[k];
+      });
+      subject.entries.push(freshEntry);
+      showToast(subject.mode === 'percentage' ? 'Protokoll eingetragen.' : 'Eintrag gespeichert.', 'good');
     }
 
     persist();
@@ -2087,6 +2343,14 @@
 
   function openEditRulesModal(subject) {
     let specificHtml = '';
+    const t = subject.thresholds || DEFAULT_NSCS_THRESHOLDS;
+    const thresholdFieldsHtml =
+      '<div class="form-grid">' +
+        '<div class="form-field"><label class="form-label" for="th-1">Note 1 ab (%)</label><input type="number" id="th-1" class="form-input mono" min="1" max="100" value="' + t.grade1 + '"></div>' +
+        '<div class="form-field"><label class="form-label" for="th-2">Note 2 ab (%)</label><input type="number" id="th-2" class="form-input mono" min="1" max="100" value="' + t.grade2 + '"></div>' +
+        '<div class="form-field"><label class="form-label" for="th-3">Note 3 ab (%)</label><input type="number" id="th-3" class="form-input mono" min="1" max="100" value="' + t.grade3 + '"></div>' +
+        '<div class="form-field"><label class="form-label" for="th-4">Note 4 ab (%)</label><input type="number" id="th-4" class="form-input mono" min="1" max="100" value="' + t.grade4 + '"></div>' +
+      '</div>';
 
     if (subject.mode === 'weighted') {
       specificHtml =
@@ -2098,18 +2362,16 @@
             }).join('') +
           '</div>' +
           '<button type="button" class="btn btn-sm btn-ghost" id="btn-edit-add-cat" style="align-self:flex-start;margin-top:4px">+ Kategorie hinzufügen</button>' +
-        '</div>';
+        '</div>' +
+        '<details class="form-field full" style="padding:10px 12px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border-subtle)">' +
+          '<summary class="form-label" style="cursor:pointer">Prozent-Notenschlüssel für Prozent-Einträge anpassen</summary>' +
+          '<div style="margin-top:10px">' + thresholdFieldsHtml + '</div>' +
+        '</details>';
     } else if (subject.mode === 'percentage') {
-      const t = subject.thresholds || DEFAULT_NSCS_THRESHOLDS;
       specificHtml =
         '<div class="form-field full">' +
           '<label class="form-label">Noten-Schwellenwerte (Mindestprozent für Note 1–4)</label>' +
-          '<div class="form-grid">' +
-            '<div class="form-field"><label class="form-label" for="th-1">Note 1 ab (%)</label><input type="number" id="th-1" class="form-input mono" min="1" max="100" value="' + t.grade1 + '"></div>' +
-            '<div class="form-field"><label class="form-label" for="th-2">Note 2 ab (%)</label><input type="number" id="th-2" class="form-input mono" min="1" max="100" value="' + t.grade2 + '"></div>' +
-            '<div class="form-field"><label class="form-label" for="th-3">Note 3 ab (%)</label><input type="number" id="th-3" class="form-input mono" min="1" max="100" value="' + t.grade3 + '"></div>' +
-            '<div class="form-field"><label class="form-label" for="th-4">Note 4 ab (%)</label><input type="number" id="th-4" class="form-input mono" min="1" max="100" value="' + t.grade4 + '"></div>' +
-          '</div>' +
+          thresholdFieldsHtml +
           '<span class="form-hint">Unterhalb der Grenze für Note 4 wird automatisch Note 5 vergeben.</span>' +
         '</div>';
     } else if (subject.mode === 'combo') {
@@ -2134,7 +2396,11 @@
             '</div>' +
           '</div>'
         );
-      }).join('');
+      }).join('') +
+      '<details class="form-field full" style="padding:10px 12px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border-subtle)">' +
+        '<summary class="form-label" style="cursor:pointer">Prozent-Notenschlüssel für Prozent-Einträge anpassen</summary>' +
+        '<div style="margin-top:10px">' + thresholdFieldsHtml + '</div>' +
+      '</details>';
     } else if (subject.mode === 'fixed') {
       specificHtml =
         '<div class="form-field full">' +
@@ -2209,18 +2475,11 @@
           return;
         }
 
-        if (subject.mode === 'weighted') {
-          const cats = readCategoryEditorRows(form.querySelector('#edit-rule-cats'), subject.categories);
-          if (cats.length === 0) {
-            showToast('Mindestens eine gültige Kategorie erforderlich.', 'critical');
-            return;
-          }
-          subject.categories = cats;
-          subject.description = cats.map(function (c) {
-            return c.weight + ' % ' + c.name + (c.planned ? ' (geplant: ' + c.planned + ')' : '');
-          }).join(' · ');
-        } else if (subject.mode === 'percentage') {
-          const g1 = Number(form.querySelector('#th-1').value);
+        // Schwellenwerte prüfen, falls vorhanden
+        const th1El = form.querySelector('#th-1');
+        let parsedThresholds = null;
+        if (th1El) {
+          const g1 = Number(th1El.value);
           const g2 = Number(form.querySelector('#th-2').value);
           const g3 = Number(form.querySelector('#th-3').value);
           const g4 = Number(form.querySelector('#th-4').value);
@@ -2228,7 +2487,22 @@
             showToast('Schwellenwerte müssen streng absteigend sein (z. B. 90 > 80 > 65 > 50).', 'critical');
             return;
           }
-          subject.thresholds = { grade1: g1, grade2: g2, grade3: g3, grade4: g4 };
+          parsedThresholds = { grade1: g1, grade2: g2, grade3: g3, grade4: g4 };
+        }
+
+        if (subject.mode === 'weighted') {
+          const cats = readCategoryEditorRows(form.querySelector('#edit-rule-cats'), subject.categories);
+          if (cats.length === 0) {
+            showToast('Mindestens eine gültige Kategorie erforderlich.', 'critical');
+            return;
+          }
+          subject.categories = cats;
+          if (parsedThresholds) subject.thresholds = parsedThresholds;
+          subject.description = cats.map(function (c) {
+            return c.weight + ' % ' + c.name + (c.planned ? ' (geplant: ' + c.planned + ')' : '');
+          }).join(' · ');
+        } else if (subject.mode === 'percentage') {
+          subject.thresholds = parsedThresholds;
         } else if (subject.mode === 'combo') {
           subject.parts.forEach(function (part) {
             const pName = form.querySelector('[data-part-name="' + part.id + '"]').value.trim();
@@ -2238,6 +2512,7 @@
             if (!Number.isNaN(pWeight) && pWeight > 0) part.weight = pWeight;
             if (pCats.length > 0) part.categories = pCats;
           });
+          if (parsedThresholds) subject.thresholds = parsedThresholds;
           subject.description = 'Kombi-Fach: ' + subject.parts.map(function (p) { return p.name; }).join(' + ');
         } else if (subject.mode === 'fixed') {
           subject.defaultGrade = Number(form.querySelector('#edit-fixed-default').value) || 1;

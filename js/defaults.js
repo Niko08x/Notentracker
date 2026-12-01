@@ -14,6 +14,14 @@
     grade4: 50
   };
 
+  const SYMBOL_OPTIONS = [
+    { symbol: '+', label: 'Sehr gut (+)', grade: 1, percentEquivalent: 95, tone: 'good' },
+    { symbol: '+o', label: 'Gut (+o)', grade: 2, percentEquivalent: 85, tone: 'good' },
+    { symbol: 'o', label: 'Mittel (o)', grade: 3, percentEquivalent: 72, tone: 'medium' },
+    { symbol: 'o-', label: 'Genügend (o-)', grade: 4, percentEquivalent: 57, tone: 'critical' },
+    { symbol: '-', label: 'Minus (-)', grade: 5, percentEquivalent: 35, tone: 'critical' }
+  ];
+
   const ALL_GRADE_TYPES = [
     'PLF',
     'SA',
@@ -464,6 +472,7 @@
   const exported = {
     STORAGE_VERSION,
     DEFAULT_NSCS_THRESHOLDS,
+    SYMBOL_OPTIONS,
     ALL_GRADE_TYPES,
     EVENT_TYPES,
     createDefaultSubjects,

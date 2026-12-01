@@ -60,16 +60,52 @@
   }
 
   /**
+   * Rechnet eine Note (1–5) anhand der Schwellenwerte in einen repräsentativen Prozentwert um
+   * (z. B. wenn in NSCS im Note- oder +/- Modus eingetragen wird).
+   */
+  function gradeToPercent(grade, thresholds) {
+    if (grade === null || grade === undefined || Number.isNaN(Number(grade))) return null;
+    const t = thresholds || { grade1: 90, grade2: 80, grade3: 65, grade4: 50 };
+    const g1 = Number(t.grade1);
+    const g2 = Number(t.grade2);
+    const g3 = Number(t.grade3);
+    const g4 = Number(t.grade4);
+    const rounded = toCertificateGrade(Number(grade));
+    if (rounded === 1) return roundTo((100 + g1) / 2, 1);
+    if (rounded === 2) return roundTo((g1 + g2) / 2, 1);
+    if (rounded === 3) return roundTo((g2 + g3) / 2, 1);
+    if (rounded === 4) return roundTo((g3 + g4) / 2, 1);
+    return roundTo(Math.max(0, g4 - 15), 1);
+  }
+
+  /**
+   * Ermittelt die effektive Note eines Eintrags (unterstützt Note 1–5, Prozent % und + / o / -).
+   */
+  function resolveEntryGrade(entry, thresholds) {
+    if (!entry) return null;
+    if (entry.inputMode === 'percent' && typeof entry.percent === 'number' && !Number.isNaN(entry.percent)) {
+      return percentToGrade(entry.percent, thresholds);
+    }
+    if (typeof entry.grade === 'number' && !Number.isNaN(entry.grade)) {
+      return entry.grade;
+    }
+    if (typeof entry.percent === 'number' && !Number.isNaN(entry.percent)) {
+      return percentToGrade(entry.percent, thresholds);
+    }
+    return null;
+  }
+
+  /**
    * Berechnet gewichtete Kategorien mit anteiliger Hochrechnung auf 100 %,
    * falls einzelne Kategorien noch keine Einträge enthalten.
    */
-  function calculateWeightedCategories(categories, entries) {
+  function calculateWeightedCategories(categories, entries, thresholds) {
     const safeCategories = Array.isArray(categories) ? categories : [];
     const safeEntries = Array.isArray(entries) ? entries : [];
 
     const breakdown = safeCategories.map(function (cat) {
       const catEntries = safeEntries.filter(function (e) {
-        return e.categoryId === cat.id && typeof e.grade === 'number' && !Number.isNaN(e.grade);
+        return e.categoryId === cat.id && resolveEntryGrade(e, thresholds) !== null;
       });
 
       let avg = null;
@@ -78,7 +114,8 @@
         let weightedSum = 0;
         catEntries.forEach(function (e) {
           const ew = typeof e.weight === 'number' && e.weight > 0 ? e.weight : 1;
-          weightedSum += e.grade * ew;
+          const effGrade = resolveEntryGrade(e, thresholds);
+          weightedSum += effGrade * ew;
           totalEntryWeight += ew;
         });
         avg = totalEntryWeight > 0 ? weightedSum / totalEntryWeight : null;
@@ -253,7 +290,7 @@
         const partEntries = entries.filter(function (e) {
           return e.partId === part.id;
         });
-        const calc = calculateWeightedCategories(part.categories, partEntries);
+        const calc = calculateWeightedCategories(part.categories, partEntries, subject.thresholds);
         return {
           id: part.id,
           code: part.code,
@@ -322,7 +359,7 @@
     }
 
     // Standard: 'weighted'
-    const res = calculateWeightedCategories(subject.categories, entries);
+    const res = calculateWeightedCategories(subject.categories, entries, subject.thresholds);
     return {
       mode: 'weighted',
       grade: res.average,
@@ -377,7 +414,7 @@
           date: entry.date,
           label: entry.topic || entry.type || 'Eintrag',
           partId: entry.partId || null,
-          value: entry.grade,
+          value: resolveEntryGrade(entry, subject.thresholds),
           runningAverage: roundTo(calc.grade, 2)
         });
       }
@@ -470,6 +507,8 @@
     getGradeTone,
     toCertificateGrade,
     percentToGrade,
+    gradeToPercent,
+    resolveEntryGrade,
     calculateWeightedCategories,
     calculateSubject,
     buildSubjectHistory,

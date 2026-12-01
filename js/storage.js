@@ -62,6 +62,14 @@
           base.categories = Array.isArray(s.categories) && s.categories.length > 0
             ? s.categories.map(sanitizeCategory)
             : [{ id: 'allgemein', name: 'Leistungen', weight: 100, planned: null, types: ['Test', 'PLF', 'Mitarbeit'] }];
+          if (s.thresholds && typeof s.thresholds === 'object') {
+            base.thresholds = {
+              grade1: Number(s.thresholds.grade1) || 90,
+              grade2: Number(s.thresholds.grade2) || 80,
+              grade3: Number(s.thresholds.grade3) || 65,
+              grade4: Number(s.thresholds.grade4) || 50
+            };
+          }
         } else if (mode === 'percentage') {
           const t = s.thresholds || global.HTLDefaults.DEFAULT_NSCS_THRESHOLDS;
           base.thresholds = {
@@ -85,6 +93,14 @@
                 };
               })
             : [];
+          if (s.thresholds && typeof s.thresholds === 'object') {
+            base.thresholds = {
+              grade1: Number(s.thresholds.grade1) || 90,
+              grade2: Number(s.thresholds.grade2) || 80,
+              grade3: Number(s.thresholds.grade3) || 65,
+              grade4: Number(s.thresholds.grade4) || 50
+            };
+          }
         } else if (mode === 'fixed') {
           base.defaultGrade = Number(s.defaultGrade) || 1;
           base.overrideGrade = s.overrideGrade !== null && s.overrideGrade !== undefined && s.overrideGrade !== ''
@@ -150,6 +166,7 @@
   }
 
   function sanitizeEntry(entry) {
+    const validInputModes = ['grade', 'percent', 'symbol'];
     const clean = {
       id: String(entry.id || generateId('ent')),
       date: typeof entry.date === 'string' ? entry.date : '',
@@ -158,6 +175,10 @@
       note: typeof entry.note === 'string' ? entry.note : '',
       createdAt: entry.createdAt || new Date().toISOString()
     };
+    if (entry.inputMode && validInputModes.includes(entry.inputMode)) {
+      clean.inputMode = entry.inputMode;
+    }
+    if (entry.symbol) clean.symbol = String(entry.symbol);
     if (entry.categoryId) clean.categoryId = String(entry.categoryId);
     if (entry.partId) clean.partId = String(entry.partId);
     if (entry.grade !== undefined && entry.grade !== null && !Number.isNaN(Number(entry.grade))) {
@@ -165,6 +186,12 @@
     }
     if (entry.percent !== undefined && entry.percent !== null && !Number.isNaN(Number(entry.percent))) {
       clean.percent = Number(entry.percent);
+    }
+    if (entry.pointsReached !== undefined && entry.pointsReached !== null && !Number.isNaN(Number(entry.pointsReached))) {
+      clean.pointsReached = Number(entry.pointsReached);
+    }
+    if (entry.pointsMax !== undefined && entry.pointsMax !== null && !Number.isNaN(Number(entry.pointsMax))) {
+      clean.pointsMax = Number(entry.pointsMax);
     }
     if (entry.weight !== undefined && entry.weight !== null && Number(entry.weight) > 0) {
       clean.weight = Number(entry.weight);

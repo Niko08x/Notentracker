@@ -192,10 +192,24 @@
               },
               label: function (item) {
                 const val = item.parsed.y;
+                const h = history[item.dataIndex];
+                const ent = h && h.entry ? h.entry : null;
                 if (isPercentage) {
-                  return ' ' + item.dataset.label + ': ' + Number(val).toFixed(1).replace('.', ',') + ' %';
+                  let extra = '';
+                  if (item.datasetIndex === 0 && ent && ent.inputMode === 'symbol' && ent.symbol) {
+                    extra = ' (' + ent.symbol + ')';
+                  }
+                  return ' ' + item.dataset.label + ': ' + Number(val).toFixed(1).replace('.', ',') + ' %' + extra;
                 }
-                return ' ' + item.dataset.label + ': ' + Number(val).toFixed(2).replace('.', ',');
+                let detail = '';
+                if (item.datasetIndex === 0 && ent) {
+                  if (ent.inputMode === 'percent' && typeof ent.percent === 'number') {
+                    detail = ' (' + Number(ent.percent).toFixed(1).replace('.', ',') + ' %)';
+                  } else if (ent.inputMode === 'symbol' && ent.symbol) {
+                    detail = ' (' + ent.symbol + ')';
+                  }
+                }
+                return ' ' + item.dataset.label + ': ' + Number(val).toFixed(2).replace('.', ',') + detail;
               }
             }
           }

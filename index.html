@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTL Notentracker — Noten, Gewichtungen &amp; Termine</title>
+  <meta name="description" content="Moderne Web-App zur Verwaltung von Schulnoten, fachspezifischen Gewichtungen und Terminen für eine österreichische HTL.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/styles.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="js/defaults.js" defer></script>
+  <script src="js/calculator.js" defer></script>
+  <script src="js/storage.js" defer></script>
+  <script src="js/charts.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <!-- Mobile Top Header -->
+  <header class="mobile-bar" aria-label="Mobile Navigation">
+    <div class="mobile-bar-left">
+      <div class="brand-mark" aria-hidden="true">HTL</div>
+      <div class="brand-text">
+        <span class="brand-title">Notentracker</span>
+        <span class="brand-sub">Österreichische HTL</span>
+      </div>
+    </div>
+    <div class="mobile-bar-actions">
+      <button type="button" class="btn btn-icon btn-ghost" data-action="toggle-theme" title="Hell-/Dunkelmodus wechseln" aria-label="Hell-/Dunkelmodus wechseln">
+        <span data-theme-icon></span>
+      </button>
+      <button type="button" class="btn btn-icon btn-ghost" data-action="export-json" title="JSON-Backup exportieren" aria-label="JSON-Backup exportieren">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+      <button type="button" class="btn btn-icon btn-ghost" data-action="import-json" title="JSON-Backup importieren" aria-label="JSON-Backup importieren">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </button>
+      <button type="button" class="btn btn-icon btn-ghost" data-action="reset-defaults" title="Auf Standardwerte zurücksetzen" aria-label="Auf Standardwerte zurücksetzen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="mobile-nav" aria-label="Hauptbereiche mobil">
+    <button type="button" class="nav-item active" data-nav="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      Übersicht
+    </button>
+    <button type="button" class="nav-item" data-nav="agenda">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Termine &amp; To-Dos
+    </button>
+  </nav>
+
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Hauptnavigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">HTL</div>
+        <div class="brand-text">
+          <span class="brand-title">Notentracker</span>
+          <span class="brand-sub">HTL Jahresübersicht</span>
+        </div>
+      </div>
+
+      <nav class="nav-section" aria-label="Ansichten">
+        <span class="nav-label">Ansichten</span>
+        <button type="button" class="nav-item active" id="nav-dashboard" data-nav="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Übersicht</span>
+          <span class="nav-count" id="sidebar-subject-count">16</span>
+        </button>
+        <button type="button" class="nav-item" id="nav-agenda" data-nav="agenda">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Termine &amp; Sonstiges</span>
+          <span class="nav-count" id="sidebar-event-count">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="sidebar-tools">
+        <span class="nav-label">Daten &amp; Ansicht</span>
+        <button type="button" class="sidebar-btn" id="btn-theme-toggle" data-action="toggle-theme">
+          <span data-theme-icon></span>
+          <span data-theme-label>Light Mode</span>
+        </button>
+        <button type="button" class="sidebar-btn" id="btn-export-json" data-action="export-json">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>JSON-Export (Backup)</span>
+        </button>
+        <button type="button" class="sidebar-btn" id="btn-import-json" data-action="import-json">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>JSON-Import</span>
+        </button>
+        <button type="button" class="sidebar-btn danger" id="btn-reset-defaults" data-action="reset-defaults">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          <span>Auf Standardwerte zurücksetzen</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Dynamic Content -->
+    <main class="main-content" id="app-main" aria-live="polite"></main>
+  </div>
+
+  <!-- Hidden File Input for JSON Import -->
+  <input type="file" id="json-import-input" accept="application/json,.json" class="sr-only" aria-label="JSON Backup-Datei auswählen">
+
+  <!-- Reusable Modal Backdrop -->
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog" id="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title"></h2>
+        <button type="button" class="btn btn-icon btn-ghost" id="modal-close-btn" aria-label="Schließen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div class="toast-container" id="toast-container" aria-live="status"></div>
+</body>
+</html>

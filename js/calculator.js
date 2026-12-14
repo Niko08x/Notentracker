@@ -423,9 +423,191 @@
   }
 
   /**
+   * Österreichische Notenbezeichnung in Worten für das Zeugnis.
+   */
+  function getAustrianGradeWord(grade) {
+    if (grade === null || grade === undefined || Number.isNaN(grade)) return 'Nicht beurteilt';
+    const rounded = toCertificateGrade(grade);
+    const words = {
+      1: 'Sehr gut',
+      2: 'Gut',
+      3: 'Befriedigend',
+      4: 'Genügend',
+      5: 'Nicht genügend'
+    };
+    return words[rounded] || 'Nicht beurteilt';
+  }
+
+  /**
+   * Zählt Zeugnis-Fünfer, Wackel-Vierer, Einzel-Fünfer (Fetzen) sowie Notenverteilung & Hoffnungspegel.
+   */
+  function calculateFuenferStats(subjects, manualFives) {
+    const safeSubjects = Array.isArray(subjects) ? subjects : [];
+    const extraManual = Math.max(0, Math.floor(Number(manualFives) || 0));
+
+    const certificateFives = [];
+    const certificateFours = [];
+    const entryFives = [];
+    const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, open: 0 };
+
+    safeSubjects.forEach(function (subject) {
+      const calc = calculateSubject(subject);
+      if (calc.certificateGrade === null) {
+        distribution.open++;
+      } else if (distribution[calc.certificateGrade] !== undefined) {
+        distribution[calc.certificateGrade]++;
+      }
+
+      if (calc.certificateGrade === 5) {
+        certificateFives.push({ subject: subject, calc: calc });
+      } else if (calc.certificateGrade === 4) {
+        certificateFours.push({ subject: subject, calc: calc });
+      }
+
+      const entries = Array.isArray(subject.entries) ? subject.entries : [];
+      entries.forEach(function (entry) {
+        const effGrade = subject.mode === 'percentage'
+          ? percentToGrade(entry.percent, subject.thresholds)
+          : resolveEntryGrade(entry, subject.thresholds);
+        if (effGrade !== null && toCertificateGrade(effGrade) >= 5) {
+          entryFives.push({
+            subject: subject,
+            entry: entry,
+            effectiveGrade: effGrade
+          });
+        }
+      });
+    });
+
+    entryFives.sort(function (a, b) {
+      return (b.entry.date || '').localeCompare(a.entry.date || '') ||
+        (b.entry.createdAt || '').localeCompare(a.entry.createdAt || '');
+    });
+
+    const certFiveCount = certificateFives.length;
+    const certFourCount = certificateFours.length;
+    const entryFiveCount = entryFives.length;
+    const totalFetzen = entryFiveCount + extraManual;
+    const combinedFivePressure = certFiveCount + extraManual;
+
+    let verdictTitle = 'Noch 0 Zeugnis-Fünfer';
+    let verdictText = 'Verdächtig ruhig. Die nächste PLF wartet schon im Schatten.';
+    let verdictTone = 'neutral';
+    let stampText = 'VORLÄUFIG ÜBERLEBT';
+
+    const gradedCount = safeSubjects.length - distribution.open;
+
+    if (gradedCount === 0 && extraManual === 0) {
+      verdictTitle = 'Noch unbeschrieben';
+      verdictText = 'Keine bewerteten Fächer. Genieß die Stille, bevor die ersten Tests zurückkommen.';
+      verdictTone = 'neutral';
+      stampText = 'NOCH UNBESCHRIEBEN';
+    } else if (certFiveCount >= 3) {
+      verdictTitle = certFiveCount + ' Fünfer — Ehrenrunde droht';
+      verdictText = 'Ab drei Nicht genügend heißt es: Klasse wiederholen. Dieselben Folien, nächstes Jahr wieder.';
+      verdictTone = 'critical';
+      stampText = 'NICHT BESTANDEN';
+    } else if (certFiveCount === 2) {
+      verdictTitle = '2 Fünfer — Sommer gestrichen';
+      verdictText = 'Zwei Wiederholungsprüfungen im September. Freibad abmelden, Skripten ausdrucken.';
+      verdictTone = 'critical';
+      stampText = '2× NACHPRÜFUNG';
+    } else if (certFiveCount === 1) {
+      verdictTitle = '1 Fünfer — Nachprüfung droht';
+      verdictText = 'Ein Fetzen im Zeugnis. Entweder Aufstiegsklausel oder September im leeren Klassenzimmer.';
+      verdictTone = 'critical';
+      stampText = 'NACHPRÜFUNG DROHT';
+    } else if (extraManual > 0) {
+      verdictTitle = '0 Zeugnis-Fünfer, ' + extraManual + ' manuelle Striche';
+      verdictText = 'Offiziell noch positiv, innerlich schon bei der Nachprüfung.';
+      verdictTone = 'medium';
+      stampText = 'SEELISCH GEFÄHRDET';
+    } else if (entryFiveCount > 0) {
+      verdictTitle = '0 Zeugnis-Fünfer (' + entryFiveCount + ' Einzel-Fetzen)';
+      verdictText = 'Im Zeugnis noch gerettet, aber die kassierten Einzel-Fünfer bleiben in Erinnerung.';
+      verdictTone = 'medium';
+      stampText = 'KNAPP GERETTET';
+    } else if (certFourCount >= 3) {
+      verdictTitle = '0 Fünfer, aber ' + certFourCount + ' Wackel-Vierer';
+      verdictText = 'Kein Nicht genügend, aber du balancierst ohne Netz direkt am Abgrund.';
+      verdictTone = 'medium';
+      stampText = 'AM ABGRUND';
+    } else if (certFourCount > 0) {
+      verdictTitle = '0 Fünfer (' + certFourCount + ' Vierer)';
+      verdictText = 'Genügend ist bestanden — und genau das redest du dir jeden Abend ein.';
+      verdictTone = 'medium';
+      stampText = 'GERADE NOCH POSITIV';
+    } else if (distribution[3] === 0 && distribution[4] === 0 && gradedCount > 0) {
+      verdictTitle = '0 Fünfer — Unheimlich stabil';
+      verdictText = 'Kein Fetzen in Sicht. Entweder du lernst wirklich, oder die schweren Fächer fehlen noch.';
+      verdictTone = 'good';
+      stampText = 'VERDÄCHTIG GUT';
+    } else {
+      verdictTitle = 'Noch 0 Zeugnis-Fünfer';
+      verdictText = 'Vorerst durchgekommen. Bis Juni kann noch erschreckend viel passieren.';
+      verdictTone = 'neutral';
+      stampText = 'VORLÄUFIG ÜBERLEBT';
+    }
+
+    // Rest-Hoffnung berechnen (nie über 85 % — es ist schließlich eine HTL)
+    let hopeLevel = 62;
+    if (gradedCount > 0) {
+      const gradedSum =
+        distribution[1] * 1 +
+        distribution[2] * 2 +
+        distribution[3] * 3 +
+        distribution[4] * 4 +
+        distribution[5] * 5;
+      const certAvg = gradedSum / gradedCount;
+      hopeLevel = Math.round(86 - (certAvg - 1) * 18);
+    }
+    hopeLevel -= certFiveCount * 22;
+    hopeLevel -= certFourCount * 6;
+    hopeLevel -= entryFiveCount * 4;
+    hopeLevel -= extraManual * 9;
+    hopeLevel = Math.max(0, Math.min(85, hopeLevel));
+
+    let hopeLabel = 'Trügerisch stabil';
+    let hopeTone = 'good';
+    if (hopeLevel <= 12) {
+      hopeLabel = 'Komplett erloschen';
+      hopeTone = 'critical';
+    } else if (hopeLevel <= 30) {
+      hopeLabel = 'Kaum noch messbar';
+      hopeTone = 'critical';
+    } else if (hopeLevel <= 52) {
+      hopeLabel = 'Stark gedämpft';
+      hopeTone = 'medium';
+    } else if (hopeLevel <= 70) {
+      hopeLabel = 'Zweckpessimistisch';
+      hopeTone = 'neutral';
+    }
+
+    return {
+      certificateFives: certificateFives,
+      certificateFours: certificateFours,
+      entryFives: entryFives,
+      certificateFiveCount: certFiveCount,
+      certificateFourCount: certFourCount,
+      entryFiveCount: entryFiveCount,
+      manualFives: extraManual,
+      totalFetzen: totalFetzen,
+      combinedFivePressure: combinedFivePressure,
+      distribution: distribution,
+      verdictTitle: verdictTitle,
+      verdictText: verdictText,
+      verdictTone: verdictTone,
+      stampText: stampText,
+      hopeLevel: hopeLevel,
+      hopeLabel: hopeLabel,
+      hopeTone: hopeTone
+    };
+  }
+
+  /**
    * Gesamtdurchschnitt & österreichischer Erfolgsstatus über alle Fächer.
    */
-  function calculateOverallSummary(subjects) {
+  function calculateOverallSummary(subjects, manualFives) {
     const safeSubjects = Array.isArray(subjects) ? subjects : [];
     const results = safeSubjects.map(function (s) {
       return {
@@ -442,6 +624,8 @@
       return sum + (Array.isArray(s.entries) ? s.entries.length : 0);
     }, 0);
 
+    const fuenfer = calculateFuenferStats(safeSubjects, manualFives);
+
     if (graded.length === 0) {
       return {
         exactAverage: null,
@@ -450,8 +634,9 @@
         gradedCount: 0,
         totalSubjects: safeSubjects.length,
         totalEntries: totalEntries,
-        statusLabel: 'Noch keine Noten',
-        statusTone: 'neutral'
+        statusLabel: 'Ruhe vor dem Sturm',
+        statusTone: 'neutral',
+        fuenfer: fuenfer
       };
     }
 
@@ -468,23 +653,30 @@
     const exactAverage = exactSum / graded.length;
     const certificateAverage = certSum / graded.length;
 
-    const hasFive = certGrades.some(function (g) { return g >= 5; });
+    const fiveCount = fuenfer.certificateFiveCount;
+    const hasFive = fiveCount > 0;
     const hasFour = certGrades.some(function (g) { return g >= 4; });
     const hasThree = certGrades.some(function (g) { return g >= 3; });
 
-    let statusLabel = 'Bestanden';
+    let statusLabel = 'Knapp überlebt';
     let statusTone = 'good';
     if (hasFive) {
-      statusLabel = 'Nicht genügend (5)';
+      if (fiveCount >= 3) {
+        statusLabel = 'Ehrenrunde (' + fiveCount + '× 5)';
+      } else if (fiveCount === 2) {
+        statusLabel = '2× Nachprüfung (5)';
+      } else {
+        statusLabel = 'Nicht genügend (1× 5)';
+      }
       statusTone = 'critical';
     } else if (certificateAverage <= 1.5 && !hasThree) {
-      statusLabel = 'Ausgezeichneter Erfolg';
+      statusLabel = 'Ausgezeichneter Erfolg (verdächtig)';
       statusTone = 'good';
     } else if (certificateAverage <= 2.0 && !hasFour) {
-      statusLabel = 'Guter Erfolg';
+      statusLabel = 'Guter Erfolg (vorerst)';
       statusTone = 'good';
     } else if (exactAverage >= 3.5 || hasFour) {
-      statusLabel = 'Achtung / Ausbaufähig';
+      statusLabel = 'Kritisch / Am Abgrund';
       statusTone = 'medium';
     }
 
@@ -496,7 +688,8 @@
       totalSubjects: safeSubjects.length,
       totalEntries: totalEntries,
       statusLabel: statusLabel,
-      statusTone: statusTone
+      statusTone: statusTone,
+      fuenfer: fuenfer
     };
   }
 
@@ -506,12 +699,14 @@
     formatPercent,
     getGradeTone,
     toCertificateGrade,
+    getAustrianGradeWord,
     percentToGrade,
     gradeToPercent,
     resolveEntryGrade,
     calculateWeightedCategories,
     calculateSubject,
     buildSubjectHistory,
+    calculateFuenferStats,
     calculateOverallSummary
   };
 

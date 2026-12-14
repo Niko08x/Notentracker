@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HTL Notentracker — Noten, Gewichtungen &amp; Termine</title>
-  <meta name="description" content="Moderne Web-App zur Verwaltung von Schulnoten, fachspezifischen Gewichtungen und Terminen für eine österreichische HTL.">
+  <title>HTL Notentracker — Zeugnis, Fünfer-Zähler &amp; Realität</title>
+  <meta name="description" content="Schonungslose Web-App zur Verwaltung von Schulnoten, Zeugnisübersicht, Fünfer-Zähler und Terminen für eine österreichische HTL.">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="css/styles.css">
 
@@ -20,17 +20,23 @@
   <script src="js/app.js" defer></script>
 </head>
 <body>
+  <!-- Ambient Rain Overlay -->
+  <canvas id="depri-rain-canvas" class="rain-canvas" aria-hidden="true"></canvas>
+
   <!-- Mobile Top Header -->
   <header class="mobile-bar" aria-label="Mobile Navigation">
     <div class="mobile-bar-left">
       <div class="brand-mark" aria-hidden="true">HTL</div>
       <div class="brand-text">
         <span class="brand-title">Notentracker</span>
-        <span class="brand-sub">Österreichische HTL</span>
+        <span class="brand-sub">Abstieg &amp; Realität</span>
       </div>
     </div>
     <div class="mobile-bar-actions">
-      <button type="button" class="btn btn-icon btn-ghost" data-action="toggle-theme" title="Hell-/Dunkelmodus wechseln" aria-label="Hell-/Dunkelmodus wechseln">
+      <button type="button" class="btn btn-icon btn-ghost" data-action="toggle-rain" title="Regen ein-/ausschalten" aria-label="Regen ein-/ausschalten">
+        <span data-rain-icon></span>
+      </button>
+      <button type="button" class="btn btn-icon btn-ghost" data-action="toggle-theme" title="Dunkel-/Nebelmodus wechseln" aria-label="Dunkel-/Nebelmodus wechseln">
         <span data-theme-icon></span>
       </button>
       <button type="button" class="btn btn-icon btn-ghost" data-action="export-json" title="JSON-Backup exportieren" aria-label="JSON-Backup exportieren">
@@ -48,11 +54,15 @@
   <nav class="mobile-nav" aria-label="Hauptbereiche mobil">
     <button type="button" class="nav-item active" data-nav="dashboard">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-      Übersicht
+      <span>Übersicht</span>
+    </button>
+    <button type="button" class="nav-item" data-nav="zeugnis">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      <span>Zeugnis</span>
     </button>
     <button type="button" class="nav-item" data-nav="agenda">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-      Termine &amp; To-Dos
+      <span>Termine</span>
     </button>
   </nav>
 
@@ -63,7 +73,7 @@
         <div class="brand-mark" aria-hidden="true">HTL</div>
         <div class="brand-text">
           <span class="brand-title">Notentracker</span>
-          <span class="brand-sub">HTL Jahresübersicht</span>
+          <span class="brand-sub">Abstieg &amp; Jahresbilanz</span>
         </div>
       </div>
 
@@ -74,6 +84,11 @@
           <span>Übersicht</span>
           <span class="nav-count" id="sidebar-subject-count">16</span>
         </button>
+        <button type="button" class="nav-item" id="nav-zeugnis" data-nav="zeugnis">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span>Zeugnis</span>
+          <span class="nav-count" id="sidebar-zeugnis-badge">—</span>
+        </button>
         <button type="button" class="nav-item" id="nav-agenda" data-nav="agenda">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span>Termine &amp; Sonstiges</span>
@@ -81,13 +96,26 @@
         </button>
       </nav>
 
+      <!-- Permanent Sidebar Fünfer-Zähler -->
+      <div class="sidebar-fuenfer" id="sidebar-fuenfer-widget" role="region" aria-label="Fünfer-Zähler">
+        <div class="sidebar-fuenfer-top">
+          <span class="sidebar-fuenfer-label">Fünfer-Zähler</span>
+          <span class="sidebar-fuenfer-num mono" id="sidebar-fuenfer-count">0</span>
+        </div>
+        <div class="sidebar-fuenfer-sub" id="sidebar-fuenfer-sub">Noch 0 Fetzen im Zeugnis</div>
+      </div>
+
       <div class="sidebar-spacer"></div>
 
       <div class="sidebar-tools">
-        <span class="nav-label">Daten &amp; Ansicht</span>
+        <span class="nav-label">Atmosphäre &amp; Daten</span>
+        <button type="button" class="sidebar-btn" id="btn-rain-toggle" data-action="toggle-rain">
+          <span data-rain-icon></span>
+          <span data-rain-label>Regen: An</span>
+        </button>
         <button type="button" class="sidebar-btn" id="btn-theme-toggle" data-action="toggle-theme">
           <span data-theme-icon></span>
-          <span data-theme-label>Light Mode</span>
+          <span data-theme-label>Nebelgrau (Hell)</span>
         </button>
         <button type="button" class="sidebar-btn" id="btn-export-json" data-action="export-json">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -99,7 +127,7 @@
         </button>
         <button type="button" class="sidebar-btn danger" id="btn-reset-defaults" data-action="reset-defaults">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-          <span>Auf Standardwerte zurücksetzen</span>
+          <span>Alles verwerfen (Reset)</span>
         </button>
       </div>
     </aside>

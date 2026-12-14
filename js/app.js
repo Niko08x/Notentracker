@@ -9,7 +9,8 @@
     ALL_GRADE_TYPES,
     EVENT_TYPES,
     DEFAULT_NSCS_THRESHOLDS,
-    SYMBOL_OPTIONS
+    SYMBOL_OPTIONS,
+    DEPRI_QUOTES
   } = global.HTLDefaults;
 
   const Calc = global.HTLCalculator;
@@ -18,10 +19,12 @@
 
   // Anwendungszustand
   const ui = {
-    view: 'dashboard', // 'dashboard' | 'subject' | 'agenda'
+    view: 'dashboard', // 'dashboard' | 'subject' | 'zeugnis' | 'agenda'
     activeSubjectId: null,
     dashboardSearch: '',
     dashboardFilter: 'all', // 'all' | 'graded' | 'open' | 'special'
+    zeugnisFilter: 'all', // 'all' | 'graded' | 'risk'
+    quoteIndex: Math.floor(Math.random() * DEPRI_QUOTES.length),
     detailSortDesc: true,
     detailFilter: 'all',
     editingEntryId: null,
@@ -36,6 +39,9 @@
 
   let state = null;
   let currentTheme = 'dark';
+  let rainEnabled = true;
+  let rainRafId = null;
+  let rainDrops = [];
 
   // =========================================================================
   // Hilfsfunktionen
@@ -59,6 +65,16 @@
     return y + '-' + m + '-' + d;
   }
 
+  function getCurrentSchoolYear() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    if (m >= 9) {
+      return y + '/' + String(y + 1).slice(-2);
+    }
+    return (y - 1) + '/' + String(y).slice(-2);
+  }
+
   function formatDateDe(isoDate) {
     if (!isoDate) return 'Kein Datum';
     const parts = isoDate.split('-');
@@ -78,11 +94,11 @@
   }
 
   function getCountdownBadge(isoDate, isDone) {
-    if (isDone) return { text: 'Erledigt', cls: 'badge-good' };
+    if (isDone) return { text: 'Überstanden', cls: 'badge-good' };
     const diff = daysUntil(isoDate);
     if (diff === null) return { text: 'Ohne Datum', cls: 'badge-neutral' };
     if (diff < 0) return { text: Math.abs(diff) === 1 ? 'Gestern fällig' : 'Überfällig (' + Math.abs(diff) + ' T.)', cls: 'badge-critical' };
-    if (diff === 0) return { text: 'Heute', cls: 'badge-critical' };
+    if (diff === 0) return { text: 'Heute (Einschlag)', cls: 'badge-critical' };
     if (diff === 1) return { text: 'Morgen', cls: 'badge-medium' };
     if (diff <= 7) return { text: 'In ' + diff + ' Tagen', cls: 'badge-medium' };
     return { text: 'In ' + diff + ' Tagen', cls: 'badge-neutral' };
@@ -117,7 +133,166 @@
       setTimeout(function () {
         if (toast.parentNode) toast.parentNode.removeChild(toast);
       }, 200);
-    }, 3000);
+    }, 3200);
+  }
+
+  /**
+   * Rendert klassische Strichlisten-Bündel (5er-Blöcke) als kompakte SVGs.
+   */
+  function renderTallyMarksHtml(count) {
+    const safeCount = Math.max(0, Math.floor(Number(count) || 0));
+    if (safeCount === 0) {
+      return '<span class="tally-empty">Noch keine Striche — genieße die Galgenfrist.</span>';
+    }
+    const maxRender = Math.min(safeCount, 40);
+    const groups = Math.ceil(maxRender / 5);
+    let html = '';
+
+    for (let g = 0; g < groups; g++) {
+      const inGroup = Math.min(5, maxRender - g * 5);
+      const w = 32;
+      let lines = '';
+      const xs = [5, 11, 17, 23];
+      for (let i = 0; i < Math.min(4, inGroup); i++) {
+        lines += '<line x1="' + xs[i] + '" y1="3" x2="' + (xs[i] - 1) + '" y2="19" stroke="var(--tone-critical-text)" stroke-width="2" stroke-linecap="round"/>';
+      }
+      if (inGroup === 5) {
+        lines += '<line x1="2" y1="17" x2="27" y2="5" stroke="var(--tone-critical)" stroke-width="2.2" stroke-linecap="round"/>';
+      }
+      html += '<svg class="tally-group-svg" viewBox="0 0 ' + w + ' 22" aria-hidden="true">' + lines + '</svg>';
+    }
+
+    if (safeCount > 40) {
+      html += '<span class="mono tone-critical" style="font-size:0.76rem;font-weight:700">+' + (safeCount - 40) + ' weitere</span>';
+    }
+    return html;
+  }
+
+  function adjustManualFives(delta) {
+    const current = Math.max(0, Math.floor(Number(state.manualFives) || 0));
+    const next = Math.max(0, current + delta);
+    if (next === current) return;
+    state.manualFives = next;
+    persist();
+    render();
+    if (delta > 0) {
+      showToast('Fünfer-Strich hinzugefügt (' + next + ' manuell). Ein weiterer Tag an der HTL.', 'critical');
+    } else {
+      showToast('Ein Strich entfernt. Ein Funken Erleichterung.', 'good');
+    }
+  }
+
+  // =========================================================================
+  // Ambient Rain Engine (Trostloser Novemberregen)
+  // =========================================================================
+
+  function stopRainAnimation() {
+    if (rainRafId !== null) {
+      cancelAnimationFrame(rainRafId);
+      rainRafId = null;
+    }
+    const canvas = document.getElementById('depri-rain-canvas');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  function startRainAnimation() {
+    const canvas = document.getElementById('depri-rain-canvas');
+    if (!canvas) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const targetCount = Math.min(95, Math.max(40, Math.floor(window.innerWidth / 18)));
+      rainDrops = [];
+      for (let i = 0; i < targetCount; i++) {
+        rainDrops.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          len: 10 + Math.random() * 16,
+          speed: 3.4 + Math.random() * 4.2,
+          drift: -0.55 - Math.random() * 0.45,
+          alpha: 0.05 + Math.random() * 0.11
+        });
+      }
+    }
+
+    resize();
+    if (!canvas._resizeBound) {
+      canvas._resizeBound = true;
+      window.addEventListener('resize', function () {
+        if (rainEnabled) resize();
+      });
+    }
+
+    stopRainAnimation();
+
+    function frame() {
+      if (!rainEnabled) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const isLight = currentTheme === 'light';
+      ctx.lineWidth = 1;
+
+      for (let i = 0; i < rainDrops.length; i++) {
+        const d = rainDrops[i];
+        ctx.strokeStyle = isLight
+          ? 'rgba(55, 68, 82, ' + (d.alpha * 0.95).toFixed(3) + ')'
+          : 'rgba(176, 190, 204, ' + d.alpha.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x + d.drift * 2.4, d.y + d.len);
+        ctx.stroke();
+
+        d.x += d.drift;
+        d.y += d.speed;
+
+        if (d.y > canvas.height + 20) {
+          d.y = -d.len - Math.random() * 40;
+          d.x = Math.random() * (canvas.width + 60);
+        }
+        if (d.x < -20) {
+          d.x = canvas.width + 10;
+        }
+      }
+
+      rainRafId = requestAnimationFrame(frame);
+    }
+
+    rainRafId = requestAnimationFrame(frame);
+  }
+
+  function applyRain(enabled) {
+    rainEnabled = Boolean(enabled);
+    Storage.saveRainEnabled(rainEnabled);
+
+    const canvas = document.getElementById('depri-rain-canvas');
+    if (canvas) {
+      canvas.classList.toggle('is-hidden', !rainEnabled);
+    }
+
+    const rainOnSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16.2A4.5 4.5 0 0 0 17.5 8h-1.8A7 7 0 1 0 4 14.9"/><line x1="8" y1="19" x2="7" y2="22"/><line x1="12" y1="19" x2="11" y2="22"/><line x1="16" y1="19" x2="15" y2="22"/></svg>';
+    const rainOffSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>';
+
+    document.querySelectorAll('[data-rain-icon]').forEach(function (el) {
+      el.innerHTML = rainEnabled ? rainOnSvg : rainOffSvg;
+    });
+    document.querySelectorAll('[data-rain-label]').forEach(function (el) {
+      el.textContent = rainEnabled ? 'Regen: An' : 'Regen: Aus';
+    });
+
+    if (rainEnabled) {
+      startRainAnimation();
+    } else {
+      stopRainAnimation();
+    }
   }
 
   // =========================================================================
@@ -136,7 +311,7 @@
       el.innerHTML = currentTheme === 'dark' ? sunSvg : moonSvg;
     });
     document.querySelectorAll('[data-theme-label]').forEach(function (el) {
-      el.textContent = currentTheme === 'dark' ? 'Light Mode' : 'Dark Mode';
+      el.textContent = currentTheme === 'dark' ? 'Nebelgrau (Hell)' : 'Aschgrau (Dunkel)';
     });
 
     // Diagramm bei Theme-Wechsel neu zeichnen
@@ -157,10 +332,49 @@
   function updateSidebarBadges() {
     const subjCount = document.getElementById('sidebar-subject-count');
     const evCount = document.getElementById('sidebar-event-count');
+    const zeugnisBadge = document.getElementById('sidebar-zeugnis-badge');
+    const fuenferWidget = document.getElementById('sidebar-fuenfer-widget');
+    const fuenferCountEl = document.getElementById('sidebar-fuenfer-count');
+    const fuenferSubEl = document.getElementById('sidebar-fuenfer-sub');
+
+    const summary = Calc.calculateOverallSummary(state.subjects, state.manualFives);
+    const fuenfer = summary.fuenfer;
+
     if (subjCount) subjCount.textContent = String(state.subjects.length);
     if (evCount) {
       const openEvents = state.events.filter(function (e) { return !e.done; }).length;
       evCount.textContent = String(openEvents);
+    }
+
+    if (zeugnisBadge) {
+      if (fuenfer.certificateFiveCount > 0) {
+        zeugnisBadge.textContent = fuenfer.certificateFiveCount + '× 5';
+        zeugnisBadge.classList.add('is-critical');
+      } else if (summary.certificateAverage !== null) {
+        zeugnisBadge.textContent = 'Ø ' + Calc.formatGrade(summary.certificateAverage, 1);
+        zeugnisBadge.classList.remove('is-critical');
+      } else {
+        zeugnisBadge.textContent = '—';
+        zeugnisBadge.classList.remove('is-critical');
+      }
+    }
+
+    if (fuenferWidget && fuenferCountEl && fuenferSubEl) {
+      const hasDanger = fuenfer.certificateFiveCount > 0 || fuenfer.entryFiveCount > 0 || fuenfer.manualFives > 0;
+      fuenferWidget.classList.toggle('has-fives', hasDanger);
+      fuenferCountEl.textContent = String(fuenfer.certificateFiveCount);
+      if (fuenfer.certificateFiveCount > 0) {
+        fuenferSubEl.textContent =
+          fuenfer.certificateFiveCount + ' Zeugnis-5er · ' + fuenfer.totalFetzen + ' Fetzen gesamt';
+      } else if (fuenfer.totalFetzen > 0) {
+        fuenferSubEl.textContent =
+          '0 im Zeugnis · ' + fuenfer.totalFetzen + ' Einzel-/Manuell-5er';
+      } else if (fuenfer.certificateFourCount > 0) {
+        fuenferSubEl.textContent =
+          '0 Fünfer, aber ' + fuenfer.certificateFourCount + ' Wackel-Vierer';
+      } else {
+        fuenferSubEl.textContent = 'Noch 0 Fetzen — die nächste PLF kommt.';
+      }
     }
 
     document.querySelectorAll('[data-nav]').forEach(function (btn) {
@@ -230,6 +444,11 @@
       ui.view = 'dashboard';
     }
 
+    if (ui.view === 'zeugnis') {
+      renderZeugnis(main);
+      return;
+    }
+
     if (ui.view === 'agenda') {
       renderAgenda(main);
       return;
@@ -254,11 +473,55 @@
       });
   }
 
+  function renderFuenferCardHtml(fuenfer, showZeugnisBtn) {
+    const tallyTotal = Math.max(fuenfer.certificateFiveCount, fuenfer.entryFiveCount) + fuenfer.manualFives;
+    const hasDanger = fuenfer.certificateFiveCount > 0 || fuenfer.entryFiveCount > 0 || fuenfer.manualFives > 0;
+
+    return (
+      '<div class="hero-fuenfer-card' + (hasDanger ? ' has-fives' : '') + '">' +
+        '<div class="fuenfer-top-row">' +
+          '<div class="fuenfer-main-metric">' +
+            '<span class="fuenfer-big-num" id="fuenfer-big-count">' + fuenfer.certificateFiveCount + '</span>' +
+            '<div class="fuenfer-unit">' +
+              '<span class="kpi-label" style="color:' + (hasDanger ? 'var(--tone-critical-text)' : 'var(--text-muted)') + '">Fünfer-Zähler</span>' +
+              '<span class="fuenfer-unit-title">Zeugnis-Fünfer</span>' +
+              '<span class="fuenfer-unit-sub">Fächer auf Nicht genügend (5)</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="fuenfer-manual-box no-print">' +
+            '<span class="fuenfer-manual-label">Manuelle Striche</span>' +
+            '<div class="fuenfer-stepper" role="group" aria-label="Manuelle Fünfer-Strichliste anpassen">' +
+              '<button type="button" class="fuenfer-step-btn" data-manual-five="-1" title="Einen Strich entfernen" aria-label="Einen Fünfer-Strich entfernen">−</button>' +
+              '<span class="fuenfer-step-val" id="manual-fives-val">' + fuenfer.manualFives + '</span>' +
+              '<button type="button" class="fuenfer-step-btn is-add" data-manual-five="1" title="Einen Fünfer-Strich hinzufügen" aria-label="Einen Fünfer-Strich hinzufügen">+</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="tally-strip" aria-label="Strichliste: ' + tallyTotal + ' Fetzen">' +
+          renderTallyMarksHtml(tallyTotal) +
+        '</div>' +
+
+        '<div class="fuenfer-pills-row">' +
+          '<span class="badge ' + (fuenfer.entryFiveCount > 0 ? 'badge-critical' : 'badge-neutral') + ' mono">Einzel-Fetzen: ' + fuenfer.entryFiveCount + '</span>' +
+          '<span class="badge ' + (fuenfer.certificateFourCount > 0 ? 'badge-medium' : 'badge-neutral') + ' mono">Wackel-Vierer: ' + fuenfer.certificateFourCount + '</span>' +
+          (showZeugnisBtn
+            ? '<button type="button" class="btn btn-sm btn-ghost no-print" data-goto-zeugnis style="margin-left:auto">Zeugnis öffnen →</button>'
+            : '') +
+        '</div>' +
+
+        '<p class="fuenfer-verdict">' + escapeHtml(fuenfer.verdictText) + '</p>' +
+      '</div>'
+    );
+  }
+
   function renderDashboard(container) {
-    const summary = Calc.calculateOverallSummary(state.subjects);
+    const summary = Calc.calculateOverallSummary(state.subjects, state.manualFives);
+    const fuenfer = summary.fuenfer;
     const openEvents = getUpcomingOpenEvents();
     const nextEvent = openEvents[0] || null;
     const nextEventSubj = nextEvent && nextEvent.subjectId ? getSubjectById(nextEvent.subjectId) : null;
+    const currentQuote = DEPRI_QUOTES[ui.quoteIndex % DEPRI_QUOTES.length];
 
     const filteredSubjects = state.subjects.filter(function (s) {
       const q = ui.dashboardSearch.trim().toLowerCase();
@@ -269,6 +532,7 @@
       const calc = Calc.calculateSubject(s);
       if (ui.dashboardFilter === 'graded') return calc.grade !== null;
       if (ui.dashboardFilter === 'open') return calc.grade === null;
+      if (ui.dashboardFilter === 'risk') return calc.certificateGrade !== null && calc.certificateGrade >= 4;
       if (ui.dashboardFilter === 'special') {
         return s.mode === 'percentage' || s.mode === 'combo' || s.mode === 'fixed' || s.mode === 'choice';
       }
@@ -277,8 +541,8 @@
 
     const upcomingHtml = openEvents.length === 0
       ? '<div class="upcoming-empty">' +
-          '<span>Keine offenen Termine oder Abgaben eingetragen.</span>' +
-          '<button type="button" class="btn btn-sm" id="dash-add-event-empty">+ Ersten Termin eintragen</button>' +
+          '<span>Keine offenen Termine eingetragen. Verdächtig ruhig — du hast sicher etwas vergessen.</span>' +
+          '<button type="button" class="btn btn-sm" id="dash-add-event-empty">+ Termin eintragen</button>' +
         '</div>'
       : '<div class="upcoming-list">' +
           openEvents.slice(0, 6).map(function (ev) {
@@ -287,7 +551,7 @@
             const typeMeta = getEventTypeMeta(ev.type);
             return (
               '<div class="upcoming-item">' +
-                '<button type="button" class="check-btn" data-toggle-event="' + escapeHtml(ev.id) + '" title="Als erledigt abhaken" aria-label="Als erledigt abhaken">' +
+                '<button type="button" class="check-btn" data-toggle-event="' + escapeHtml(ev.id) + '" title="Als überstanden abhaken" aria-label="Als überstanden abhaken">' +
                   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' +
                 '</button>' +
                 '<div class="upcoming-body">' +
@@ -305,7 +569,7 @@
         '</div>';
 
     const subjectCardsHtml = filteredSubjects.length === 0
-      ? '<div class="panel empty-state">Keine Fächer entsprechen dem aktuellen Filter.</div>'
+      ? '<div class="panel empty-state">Keine Fächer entsprechen diesem Filter. Wenigstens hier einmal leer.</div>'
       : '<div class="subjects-grid">' +
           filteredSubjects.map(function (subject) {
             return renderSubjectCard(subject);
@@ -327,16 +591,23 @@
       '<div class="page-header">' +
         '<div>' +
           '<h1 class="page-title">Notenübersicht</h1>' +
-          '<p class="page-subtitle">Alle ' + state.subjects.length + ' HTL-Fächer mit automatischer Gewichtung, Prozent-, Symbol- &amp; Notenmodus.</p>' +
+          '<p class="page-subtitle">Alle ' + state.subjects.length + ' HTL-Fächer. Kein Entkommen, keine Gnade — nur kalte Mathematik.</p>' +
         '</div>' +
         '<div class="header-actions">' +
+          '<button type="button" class="btn" id="btn-dash-open-zeugnis">Zeugnis ansehen</button>' +
           '<button type="button" class="btn" id="btn-quick-add-event">+ Termin</button>' +
           '<button type="button" class="btn btn-primary" id="btn-add-subject">+ Fach hinzufügen</button>' +
         '</div>' +
       '</div>' +
 
-      // Hero Banner: GPA Gauge Ring + 3 Stat Cards
-      '<section class="dashboard-hero" aria-label="Kennzahlen">' +
+      // Realitätscheck-Zitat
+      '<div class="depri-quote-bar" role="note" aria-label="HTL Realitätscheck">' +
+        '<p class="depri-quote-text" id="depri-quote-text">' + escapeHtml(currentQuote) + '</p>' +
+        '<button type="button" class="btn btn-ghost btn-sm depri-quote-refresh" id="btn-next-quote">Nächster Tiefschlag ↻</button>' +
+      '</div>' +
+
+      // Hero Row 1: GPA Gauge Ring + Fünfer-Zähler
+      '<section class="dashboard-hero-top" aria-label="Gesamtschnitt und Fünfer-Zähler">' +
         '<div class="hero-gpa-card">' +
           '<div class="gpa-ring-wrap">' +
             '<svg class="gpa-ring-svg" viewBox="0 0 96 96" aria-hidden="true">' +
@@ -356,43 +627,53 @@
             '<span class="kpi-meta">' +
               (summary.certificateAverage !== null
                 ? 'Zeugnisschnitt (gerundet): <strong class="mono">' + Calc.formatGrade(summary.certificateAverage, 2) + '</strong>'
-                : 'Trage erste Noten ein') +
+                : 'Noch keine Noten — die Ruhe vor dem Sturm') +
             '</span>' +
+            '<div style="margin-top:4px">' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-goto-zeugnis style="padding-left:0">Zum vollständigen Zeugnis →</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
 
-        '<div class="hero-stat-grid">' +
-          '<div class="kpi-card">' +
-            '<span class="kpi-label">Bewertete Fächer</span>' +
-            '<div class="kpi-value-row">' +
-              '<span class="kpi-value">' + summary.gradedCount + '<span style="color:var(--text-muted);font-size:1.05rem"> / ' + summary.totalSubjects + '</span></span>' +
-            '</div>' +
-            '<div class="mini-progress-track"><div class="mini-progress-fill" style="width:' + gradedPct + '%"></div></div>' +
-            '<span class="kpi-meta">' + summary.totalEntries + ' eingetragene Leistungen</span>' +
-          '</div>' +
+        renderFuenferCardHtml(fuenfer, true) +
+      '</section>' +
 
-          '<div class="kpi-card">' +
-            '<span class="kpi-label">Nächster Termin</span>' +
-            (nextEvent
-              ? '<div class="kpi-value-row">' +
-                  '<span class="kpi-value" style="font-size:1.06rem;font-family:var(--font-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">' + escapeHtml(nextEvent.title) + '</span>' +
-                '</div>' +
-                '<span class="kpi-meta">' +
-                  (nextEventSubj ? '<strong class="mono">' + escapeHtml(nextEventSubj.code) + '</strong> · ' : '') +
-                  escapeHtml(formatDateDe(nextEvent.date)) + ' · ' + escapeHtml(getCountdownBadge(nextEvent.date, false).text) +
-                '</span>'
-              : '<div class="kpi-value-row"><span class="kpi-value tone-neutral" style="font-size:1.3rem">—</span></div>' +
-                '<span class="kpi-meta">Kein anstehender Termin</span>') +
+      // Hero Row 2: 3 Stat Cards (Rest-Hoffnung, Bewertete Fächer, Nächster Einschlag)
+      '<section class="hero-stat-grid" aria-label="Weitere Kennzahlen">' +
+        '<div class="kpi-card">' +
+          '<span class="kpi-label">Rest-Hoffnung</span>' +
+          '<div class="kpi-value-row">' +
+            '<span class="kpi-value tone-' + fuenfer.hopeTone + '">' + fuenfer.hopeLevel + ' %</span>' +
+            '<span class="badge badge-' + fuenfer.hopeTone + '">' + escapeHtml(fuenfer.hopeLabel) + '</span>' +
           '</div>' +
+          '<div class="mini-progress-track"><div class="mini-progress-fill hope-' + fuenfer.hopeTone + '" style="width:' + fuenfer.hopeLevel + '%"></div></div>' +
+          '<span class="kpi-meta">Maximal 85 % — an einer HTL gibt es keine 100 %</span>' +
+        '</div>' +
 
-          '<div class="kpi-card">' +
-            '<span class="kpi-label">Offene Termine &amp; To-Dos</span>' +
-            '<div class="kpi-value-row">' +
-              '<span class="kpi-value">' + openEvents.length + '</span>' +
-              '<button type="button" class="btn btn-sm btn-ghost" id="kpi-open-agenda" style="margin-left:auto">Agenda →</button>' +
-            '</div>' +
-            '<span class="kpi-meta">' + state.events.filter(function (e) { return e.done; }).length + ' bereits erledigt</span>' +
+        '<div class="kpi-card">' +
+          '<span class="kpi-label">Bewertete Fächer</span>' +
+          '<div class="kpi-value-row">' +
+            '<span class="kpi-value">' + summary.gradedCount + '<span style="color:var(--text-muted);font-size:1.05rem"> / ' + summary.totalSubjects + '</span></span>' +
           '</div>' +
+          '<div class="mini-progress-track"><div class="mini-progress-fill" style="width:' + gradedPct + '%"></div></div>' +
+          '<span class="kpi-meta">' + summary.totalEntries + ' eingetragene Leistungen</span>' +
+        '</div>' +
+
+        '<div class="kpi-card">' +
+          '<span class="kpi-label">Nächster Einschlag (Termin)</span>' +
+          (nextEvent
+            ? '<div class="kpi-value-row">' +
+                '<span class="kpi-value" style="font-size:1.04rem;font-family:var(--font-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">' + escapeHtml(nextEvent.title) + '</span>' +
+              '</div>' +
+              '<span class="kpi-meta">' +
+                (nextEventSubj ? '<strong class="mono">' + escapeHtml(nextEventSubj.code) + '</strong> · ' : '') +
+                escapeHtml(formatDateDe(nextEvent.date)) + ' · ' + escapeHtml(getCountdownBadge(nextEvent.date, false).text) +
+              '</span>'
+            : '<div class="kpi-value-row">' +
+                '<span class="kpi-value tone-neutral" style="font-size:1.25rem">—</span>' +
+                '<button type="button" class="btn btn-sm btn-ghost" id="kpi-open-agenda" style="margin-left:auto">Agenda →</button>' +
+              '</div>' +
+              '<span class="kpi-meta">' + openEvents.length + ' offen · ' + state.events.filter(function (e) { return e.done; }).length + ' überstanden</span>') +
         '</div>' +
       '</section>' +
 
@@ -419,8 +700,9 @@
             '<div class="filter-pills" role="group" aria-label="Fächer filtern">' +
               renderFilterPill('all', 'Alle') +
               renderFilterPill('graded', 'Bewertet') +
+              renderFilterPill('risk', '4er & 5er') +
               renderFilterPill('open', 'Offen') +
-              renderFilterPill('special', 'Kombi & Spezial') +
+              renderFilterPill('special', 'Spezial') +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -480,7 +762,10 @@
     let footerLeft = '';
     let footerRight = '';
 
-    if (subject.mode === 'fixed') {
+    if (calc.certificateGrade === 5) {
+      footerLeft = '<span class="badge badge-critical">Fetzen · Nicht genügend</span>';
+      footerRight = '<span class="mono">' + calc.entryCount + ' Eintr. <span class="card-arrow" aria-hidden="true">→</span></span>';
+    } else if (subject.mode === 'fixed') {
       footerLeft = '<span class="badge ' + (calc.isOverridden ? 'badge-medium' : 'badge-good') + '">' + escapeHtml(calc.badgeText) + '</span>';
       footerRight = '<span class="card-arrow" aria-hidden="true">→</span>';
     } else if (subject.mode === 'choice') {
@@ -534,6 +819,28 @@
     const addSubjBtn = container.querySelector('#btn-add-subject');
     if (addSubjBtn) addSubjBtn.addEventListener('click', openAddSubjectModal);
 
+    const openZeugnisBtn = container.querySelector('#btn-dash-open-zeugnis');
+    if (openZeugnisBtn) openZeugnisBtn.addEventListener('click', function () { navigateTo('zeugnis'); });
+
+    container.querySelectorAll('[data-goto-zeugnis]').forEach(function (btn) {
+      btn.addEventListener('click', function () { navigateTo('zeugnis'); });
+    });
+
+    const nextQuoteBtn = container.querySelector('#btn-next-quote');
+    if (nextQuoteBtn) {
+      nextQuoteBtn.addEventListener('click', function () {
+        ui.quoteIndex = (ui.quoteIndex + 1) % DEPRI_QUOTES.length;
+        const quoteEl = container.querySelector('#depri-quote-text');
+        if (quoteEl) quoteEl.textContent = DEPRI_QUOTES[ui.quoteIndex];
+      });
+    }
+
+    container.querySelectorAll('[data-manual-five]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        adjustManualFives(Number(btn.getAttribute('data-manual-five')));
+      });
+    });
+
     const quickEvBtn = container.querySelector('#btn-quick-add-event');
     if (quickEvBtn) quickEvBtn.addEventListener('click', function () { openEventModal(null); });
 
@@ -582,7 +889,12 @@
         subj.selectedGrade = sel.value ? Number(sel.value) : null;
         persist();
         render();
-        showToast(subj.code + ': Wunschnote aktualisiert.', 'good');
+        showToast(
+          subj.selectedGrade === 5
+            ? subj.code + ': Freiwillig einen Fünfer gewählt. Respekt für die Ehrlichkeit.'
+            : subj.code + ': Wunschnote aktualisiert.',
+          subj.selectedGrade === 5 ? 'critical' : 'good'
+        );
       });
     });
 
@@ -592,6 +904,345 @@
       };
       card.addEventListener('click', openFn);
       card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openFn();
+        }
+      });
+    });
+  }
+
+  // =========================================================================
+  // VIEW 4: ZEUGNIS (VOLLSTÄNDIGE NOTENÜBERSICHT & FÜNFER-AKTE)
+  // =========================================================================
+
+  function renderZeugnis(container) {
+    const summary = Calc.calculateOverallSummary(state.subjects, state.manualFives);
+    const fuenfer = summary.fuenfer;
+    const dist = fuenfer.distribution;
+    const totalSubj = Math.max(1, state.subjects.length);
+
+    const rows = state.subjects.map(function (subject) {
+      return {
+        subject: subject,
+        calc: Calc.calculateSubject(subject)
+      };
+    }).filter(function (item) {
+      if (ui.zeugnisFilter === 'graded') return item.calc.certificateGrade !== null;
+      if (ui.zeugnisFilter === 'risk') return item.calc.certificateGrade !== null && item.calc.certificateGrade >= 4;
+      return true;
+    });
+
+    const tableRowsHtml = rows.length === 0
+      ? '<tr><td colspan="6" class="empty-state">Keine Fächer für diese Auswahl vorhanden.</td></tr>'
+      : rows.map(function (item) {
+          const s = item.subject;
+          const c = item.calc;
+          const certGrade = c.certificateGrade;
+          const word = Calc.getAustrianGradeWord(certGrade);
+          const rowClass = certGrade === 5
+            ? 'zeugnis-row-critical'
+            : (certGrade === 4 ? 'zeugnis-row-warn' : '');
+
+          let exactStr = '—';
+          if (s.mode === 'percentage') {
+            exactStr = c.averagePercent !== null ? Calc.formatPercent(c.averagePercent, 1) : '—';
+          } else if (s.mode === 'fixed' || s.mode === 'choice') {
+            exactStr = c.grade !== null ? String(c.grade) + ',00' : '—';
+          } else if (c.grade !== null) {
+            exactStr = Calc.formatGrade(c.grade, 2);
+          }
+
+          let entriesStr = String(c.entryCount);
+          if (s.mode === 'fixed') entriesStr = 'Fix';
+          else if (s.mode === 'choice') entriesStr = 'Wahl';
+
+          let remarkHtml = '<span style="color:var(--text-muted)">—</span>';
+          if (certGrade === 5) {
+            remarkHtml = '<span class="badge badge-critical">Fetzen · Gefährdet</span>';
+          } else if (certGrade === 4) {
+            remarkHtml = '<span class="badge badge-medium">Wackelkandidat</span>';
+          } else if (s.mode === 'combo' && c.parts) {
+            remarkHtml = '<span class="mono" style="font-size:0.75rem;color:var(--text-secondary)">' +
+              c.parts.map(function (p) {
+                return escapeHtml(p.code) + ' ' + Calc.formatGrade(p.average, 2);
+              }).join(' · ') +
+            '</span>';
+          } else if (c.pendingNotices && c.pendingNotices.length > 0) {
+            remarkHtml = '<span class="badge badge-medium">' + escapeHtml(c.pendingNotices[0]) + '</span>';
+          } else if (s.mode === 'fixed') {
+            remarkHtml = '<span style="font-size:0.78rem;color:var(--text-muted)">' + escapeHtml(c.isOverridden ? 'Überschrieben' : 'Standard ' + c.defaultGrade) + '</span>';
+          } else if (s.mode === 'choice') {
+            remarkHtml = '<span style="font-size:0.78rem;color:var(--text-muted)">Selbstwahl</span>';
+          } else if (certGrade === null) {
+            remarkHtml = '<span style="font-size:0.78rem;color:var(--text-muted)">Noch keine Leistung</span>';
+          } else if (c.isScaled) {
+            remarkHtml = '<span style="font-size:0.78rem;color:var(--text-muted)">Anteilig hochgerechnet</span>';
+          } else {
+            remarkHtml = '<span style="font-size:0.78rem;color:var(--text-muted)">Vollständig</span>';
+          }
+
+          return (
+            '<tr class="' + rowClass + '" data-open-subject="' + escapeHtml(s.id) + '" tabindex="0" title="Klicken, um ' + escapeHtml(s.name) + ' zu öffnen">' +
+              '<td class="mono" style="font-weight:700;color:var(--accent-text)">' + escapeHtml(s.code) + '</td>' +
+              '<td>' +
+                '<span class="zeugnis-subj-name">' + escapeHtml(s.name) + '</span>' +
+                '<span class="zeugnis-subj-sub">' + escapeHtml(s.description || '') + '</span>' +
+              '</td>' +
+              '<td class="mono" style="color:var(--text-secondary)">' + escapeHtml(entriesStr) + '</td>' +
+              '<td class="mono">' + escapeHtml(exactStr) + '</td>' +
+              '<td>' +
+                '<div class="zeugnis-grade-cell">' +
+                  '<span class="zeugnis-grade-num tone-' + c.tone + '">' + (certGrade !== null ? certGrade : '—') + '</span>' +
+                  '<span class="zeugnis-grade-word' + (certGrade === 5 ? ' is-five' : '') + '">' + escapeHtml(word) + '</span>' +
+                '</div>' +
+              '</td>' +
+              '<td>' + remarkHtml + '</td>' +
+            '</tr>'
+          );
+        }).join('');
+
+    // Aufstiegsklausel-Text generieren
+    let clauseTitle = 'Vorläufige Beurteilung: Noch nicht abschließend beurteilbar.';
+    let clauseSub = 'Sobald alle Pflichtgegenstände bewertet sind, entscheidet die Notenkonferenz über Aufstieg, Nachprüfung oder Ehrenrunde.';
+    let clauseCritical = false;
+
+    if (fuenfer.certificateFiveCount >= 3) {
+      clauseTitle = 'Aufstiegsklausel: Zum Aufsteigen in die nächsthöhere Schulstufe NICHT BERECHTIGT.';
+      clauseSub = fuenfer.certificateFiveCount + '× Nicht genügend im Zeugnis. Willkommen in der Ehrenrunde — nächstes Jahr dieselben Arbeitsblätter.';
+      clauseCritical = true;
+    } else if (fuenfer.certificateFiveCount === 2) {
+      clauseTitle = 'Aufstiegsklausel: Zwei Wiederholungsprüfungen im September erforderlich.';
+      clauseSub = 'Beide Fünfer müssen im Herbst ausgebessert werden. Sommerferien offiziell in Lernzeit umgewandelt.';
+      clauseCritical = true;
+    } else if (fuenfer.certificateFiveCount === 1) {
+      clauseTitle = 'Aufstiegsklausel: Eine Wiederholungsprüfung (oder Aufstiegsklausel) erforderlich.';
+      clauseSub = 'Ein Fünfer (' + escapeHtml(fuenfer.certificateFives[0].subject.code) + ') steht im Weg. Die Konferenz entscheidet — viel Glück.';
+      clauseCritical = true;
+    } else if (summary.gradedCount > 0) {
+      clauseTitle = 'Aufstiegsklausel: Zum Aufsteigen in die nächsthöhere Schulstufe vorläufig BERECHTIGT.';
+      clauseSub = fuenfer.certificateFourCount > 0
+        ? 'Ohne Fünfer, aber mit ' + fuenfer.certificateFourCount + ' Vierer' + (fuenfer.certificateFourCount === 1 ? '' : 'n') + ' am seidenen Faden.'
+        : 'Aktuell kein Nicht genügend. Noch ist das Schuljahr allerdings nicht vorbei.';
+    }
+
+    // Fünfer-Akten (Liste aller Einzel-Fünfer & Zeugnis-Fünfer)
+    let fetzenLogHtml = '';
+    if (fuenfer.certificateFives.length === 0 && fuenfer.entryFives.length === 0) {
+      fetzenLogHtml =
+        '<div class="empty-state" style="padding:22px 16px">' +
+          'Keine eingetragenen Fünfer in der Akte. Entweder läuft es erstaunlich gut — oder du traust dich noch nicht, sie einzutragen.' +
+        '</div>';
+    } else {
+      const certFiveCards = fuenfer.certificateFives.map(function (item) {
+        return (
+          '<div class="fetzen-card" data-open-subject="' + escapeHtml(item.subject.id) + '">' +
+            '<div class="fetzen-card-info">' +
+              '<div class="fetzen-card-title">' + escapeHtml(item.subject.code + ' — ' + item.subject.name) + '</div>' +
+              '<div class="fetzen-card-meta">Zeugnis-Fünfer · Aktueller Schnitt: ' +
+                (item.subject.mode === 'percentage' ? Calc.formatPercent(item.calc.averagePercent, 1) : Calc.formatGrade(item.calc.grade, 2)) +
+              '</div>' +
+            '</div>' +
+            '<span class="badge badge-critical mono">ZEUGNIS 5</span>' +
+          '</div>'
+        );
+      });
+
+      const entryFiveCards = fuenfer.entryFives.map(function (item) {
+        const scoreTxt = item.entry.inputMode === 'percent' && typeof item.entry.percent === 'number'
+          ? Calc.formatPercent(item.entry.percent, 1) + ' (5)'
+          : (item.entry.inputMode === 'symbol' && item.entry.symbol ? item.entry.symbol + ' (5)' : 'Note ' + Calc.formatGrade(item.effectiveGrade, Number.isInteger(item.effectiveGrade) ? 0 : 2));
+        return (
+          '<div class="fetzen-card" data-open-subject="' + escapeHtml(item.subject.id) + '">' +
+            '<div class="fetzen-card-info">' +
+              '<div class="fetzen-card-title">' + escapeHtml(item.subject.code + ': ' + (item.entry.topic || item.entry.type || 'Leistung')) + '</div>' +
+              '<div class="fetzen-card-meta">' + escapeHtml(formatDateDe(item.entry.date)) + ' · ' + escapeHtml(item.entry.type || 'Eintrag') + '</div>' +
+            '</div>' +
+            '<span class="badge badge-critical mono">' + escapeHtml(scoreTxt) + '</span>' +
+          '</div>'
+        );
+      });
+
+      fetzenLogHtml = '<div class="fetzen-log-grid">' + certFiveCards.concat(entryFiveCards).join('') + '</div>';
+    }
+
+    const distSegs = [
+      { cls: 'g1', count: dist[1], label: '1er' },
+      { cls: 'g2', count: dist[2], label: '2er' },
+      { cls: 'g3', count: dist[3], label: '3er' },
+      { cls: 'g4', count: dist[4], label: '4er' },
+      { cls: 'g5', count: dist[5], label: '5er' },
+      { cls: 'gopen', count: dist.open, label: 'Offen' }
+    ];
+
+    container.innerHTML =
+      '<div class="page-header">' +
+        '<div>' +
+          '<h1 class="page-title">Jahreszeugnis</h1>' +
+          '<p class="page-subtitle">Vollständige Übersicht aller ' + state.subjects.length + ' Fächer — ungeschönt, amtlich und ohne Beschönigung.</p>' +
+        '</div>' +
+        '<div class="header-actions">' +
+          '<div class="filter-pills" role="group" aria-label="Zeugnis filtern">' +
+            renderZeugnisPill('all', 'Alle Fächer') +
+            renderZeugnisPill('graded', 'Nur bewertet') +
+            renderZeugnisPill('risk', '4er & 5er') +
+          '</div>' +
+          '<button type="button" class="btn" id="btn-print-zeugnis">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>' +
+            'Drucken' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+
+      // Offizielles HTL-Zeugnis-Dokument
+      '<article class="zeugnis-sheet" aria-label="Jahreszeugnis Übersicht">' +
+        '<header class="zeugnis-doc-header">' +
+          '<div>' +
+            '<div class="zeugnis-institution">Republik Österreich · Höhere Technische Bundeslehranstalt</div>' +
+            '<h2 class="zeugnis-doc-title">JAHRESZEUGNIS</h2>' +
+            '<p class="zeugnis-doc-sub">Vorläufige Bilanz der Ernüchterung · Schuljahr ' + escapeHtml(getCurrentSchoolYear()) + ' · Stand: ' + escapeHtml(formatDateDe(todayIso())) + '</p>' +
+          '</div>' +
+          '<div class="zeugnis-stamp tone-' + fuenfer.verdictTone + '" aria-label="Zeugnisstatus">' +
+            escapeHtml(fuenfer.stampText) +
+          '</div>' +
+        '</header>' +
+
+        // 4 Zeugnis-Kennzahlen
+        '<div class="zeugnis-metrics-strip">' +
+          '<div class="zeugnis-metric">' +
+            '<span class="zeugnis-metric-label">Zeugnisschnitt</span>' +
+            '<span class="zeugnis-metric-val tone-' + summary.tone + '">' + Calc.formatGrade(summary.certificateAverage, 2) + '</span>' +
+          '</div>' +
+          '<div class="zeugnis-metric">' +
+            '<span class="zeugnis-metric-label">Exakter Schnitt</span>' +
+            '<span class="zeugnis-metric-val tone-' + summary.tone + '">' + Calc.formatGrade(summary.exactAverage, 2) + '</span>' +
+          '</div>' +
+          '<div class="zeugnis-metric">' +
+            '<span class="zeugnis-metric-label">Zeugnis-Fünfer</span>' +
+            '<span class="zeugnis-metric-val ' + (fuenfer.certificateFiveCount > 0 ? 'tone-critical' : 'tone-neutral') + '">' + fuenfer.certificateFiveCount + '</span>' +
+          '</div>' +
+          '<div class="zeugnis-metric">' +
+            '<span class="zeugnis-metric-label">Einzel-Fetzen + Striche</span>' +
+            '<span class="zeugnis-metric-val ' + (fuenfer.totalFetzen > 0 ? 'tone-critical' : 'tone-neutral') + '">' + fuenfer.totalFetzen + '</span>' +
+          '</div>' +
+        '</div>' +
+
+        // Notenverteilung
+        '<div class="dist-bar-wrap">' +
+          '<div class="dist-bar-head">' +
+            '<span class="zeugnis-metric-label">Notenverteilung (' + summary.gradedCount + ' / ' + state.subjects.length + ' Fächer beurteilt)</span>' +
+            '<div class="dist-legend">' +
+              '<span>1er: <strong>' + dist[1] + '</strong></span>' +
+              '<span>2er: <strong>' + dist[2] + '</strong></span>' +
+              '<span>3er: <strong>' + dist[3] + '</strong></span>' +
+              '<span class="' + (dist[4] > 0 ? 'tone-medium' : '') + '">4er: <strong>' + dist[4] + '</strong></span>' +
+              '<span class="' + (dist[5] > 0 ? 'tone-critical' : '') + '">5er: <strong>' + dist[5] + '</strong></span>' +
+              '<span style="color:var(--text-muted)">Offen: ' + dist.open + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="dist-track" role="img" aria-label="Notenverteilung">' +
+            distSegs.map(function (seg) {
+              if (seg.count <= 0) return '';
+              const pct = (seg.count / totalSubj) * 100;
+              return '<div class="dist-seg ' + seg.cls + '" style="width:' + pct.toFixed(2) + '%" title="' + seg.label + ': ' + seg.count + '"></div>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+
+        // Vollständige Fächertabelle
+        '<div class="table-wrap">' +
+          '<table class="zeugnis-table">' +
+            '<thead><tr>' +
+              '<th>Kürzel</th>' +
+              '<th>Pflichtgegenstand</th>' +
+              '<th>Eintr.</th>' +
+              '<th>Exakt</th>' +
+              '<th>Zeugnisnote</th>' +
+              '<th>Vermerk</th>' +
+            '</tr></thead>' +
+            '<tbody>' + tableRowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>' +
+
+        // Aufstiegsklausel & Unterschriften
+        '<footer class="zeugnis-footer">' +
+          '<div class="zeugnis-clause' + (clauseCritical ? ' is-critical' : '') + '">' +
+            '<p class="zeugnis-clause-title">' + clauseTitle + '</p>' +
+            '<p class="zeugnis-clause-sub">' + clauseSub + '</p>' +
+          '</div>' +
+          '<div class="zeugnis-signatures">' +
+            '<div class="sig-line"><span>Klassenvorstand (tief enttäuscht)</span><span class="mono">L. S.</span></div>' +
+            '<div class="sig-line"><span>Erziehungsberechtigte (Taschentücher bereithalten)</span><span class="mono">' + escapeHtml(formatDateDe(todayIso())) + '</span></div>' +
+          '</div>' +
+        '</footer>' +
+      '</article>' +
+
+      // Fünfer-Zähler & Akte der Niederlagen
+      '<section class="no-print" style="margin-bottom:18px" aria-label="Fünfer-Zähler Details">' +
+        renderFuenferCardHtml(fuenfer, false) +
+      '</section>' +
+
+      '<section class="panel no-print" aria-label="Akte der Niederlagen">' +
+        '<div class="section-bar">' +
+          '<div>' +
+            '<h2 class="section-title">Akte der Niederlagen (Alle Fünfer)</h2>' +
+            '<span class="form-hint">Jedes Fach auf Note 5 und jeder einzelne kassierte Fetzen — chronologisch dokumentiert.</span>' +
+          '</div>' +
+          (state.manualFives > 0
+            ? '<button type="button" class="btn btn-sm btn-ghost" id="btn-reset-manual-fives">Manuelle Striche leeren (' + state.manualFives + ')</button>'
+            : '') +
+        '</div>' +
+        fetzenLogHtml +
+      '</section>';
+
+    bindZeugnisEvents(container);
+  }
+
+  function renderZeugnisPill(value, label) {
+    return (
+      '<button type="button" class="filter-pill' + (ui.zeugnisFilter === value ? ' active' : '') + '" data-zeugnis-filter="' + value + '">' +
+        escapeHtml(label) +
+      '</button>'
+    );
+  }
+
+  function bindZeugnisEvents(container) {
+    const printBtn = container.querySelector('#btn-print-zeugnis');
+    if (printBtn) {
+      printBtn.addEventListener('click', function () {
+        window.print();
+      });
+    }
+
+    container.querySelectorAll('[data-zeugnis-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ui.zeugnisFilter = btn.getAttribute('data-zeugnis-filter');
+        renderZeugnis(container);
+      });
+    });
+
+    container.querySelectorAll('[data-manual-five]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        adjustManualFives(Number(btn.getAttribute('data-manual-five')));
+      });
+    });
+
+    const resetManualBtn = container.querySelector('#btn-reset-manual-fives');
+    if (resetManualBtn) {
+      resetManualBtn.addEventListener('click', function () {
+        state.manualFives = 0;
+        persist();
+        render();
+        showToast('Manuelle Fünfer-Strichliste geleert. Die echten Noten bleiben leider.', 'good');
+      });
+    }
+
+    container.querySelectorAll('[data-open-subject]').forEach(function (el) {
+      const openFn = function () {
+        navigateTo('subject', el.getAttribute('data-open-subject'));
+      };
+      el.addEventListener('click', openFn);
+      el.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           openFn();
@@ -1710,7 +2361,14 @@
         if (freshEntry[k] === undefined) delete freshEntry[k];
       });
       subject.entries.push(freshEntry);
-      showToast(subject.mode === 'percentage' ? 'Protokoll eingetragen.' : 'Eintrag gespeichert.', 'good');
+      const effSavedGrade = Calc.toCertificateGrade(gradeVal);
+      if (effSavedGrade === 5) {
+        showToast('Fünfer eingetragen. Ein weiterer Strich auf der Akte der Niederlagen.', 'critical');
+      } else if (effSavedGrade === 4) {
+        showToast('Vierer eingetragen. Knapp am Abgrund vorbei — noch.', 'good');
+      } else {
+        showToast(subject.mode === 'percentage' ? 'Protokoll eingetragen. Vorerst überlebt.' : 'Eintrag gespeichert. Der Schaden hält sich in Grenzen.', 'good');
+      }
     }
 
     persist();
@@ -2565,6 +3223,20 @@
     });
 
     // Global toolbar actions
+    document.querySelectorAll('[data-action="toggle-rain"]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        applyRain(!rainEnabled);
+        showToast(rainEnabled ? 'Regen eingeschaltet. Passend zur Stimmung.' : 'Regen ausgeschaltet. Die Noten bleiben trotzdem.', 'good');
+      });
+    });
+
+    const sidebarFuenfer = document.getElementById('sidebar-fuenfer-widget');
+    if (sidebarFuenfer) {
+      sidebarFuenfer.addEventListener('click', function () {
+        navigateTo('zeugnis');
+      });
+    }
+
     document.querySelectorAll('[data-action="toggle-theme"]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
@@ -2632,6 +3304,7 @@
   function init() {
     state = Storage.loadState();
     applyTheme(Storage.loadTheme());
+    applyRain(Storage.loadRainEnabled());
     bindGlobalEvents();
     updateSidebarBadges();
     render();

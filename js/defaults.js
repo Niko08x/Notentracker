@@ -460,12 +460,28 @@
     ];
   }
 
+  const DEPRI_QUOTES = [
+    '„Es ist erst Wochenanfang und das Schuljahr fühlt sich an wie vier Jahre.“',
+    '„Ein Vierer ist auch ein Einser, wenn man alle Ansprüche aufgegeben hat.“',
+    '„49 % sind fast 50 %. Leider interessiert das den Notenschlüssel nicht.“',
+    '„Die nächste PLF kommt bestimmt — und sie hat kein Mitleid.“',
+    '„Schlaf ist ein Freifach, das an dieser HTL nicht angeboten wird.“',
+    '„Wiederholungsprüfung im September — immerhin ist das Klassenzimmer leer.“',
+    '„Hoffnung ist kein gültiges Bewertungskriterium laut LBVO.“',
+    '„Montag 07:45 Uhr, Regen am Fenster, zwei unangekündigte Tests.“',
+    '„Ein Fetzen kommt selten allein.“',
+    '„Der Schnitt sinkt schneller als die Motivation nach den Ferien.“',
+    '„Vier gewinnt — außer es fehlen 0,5 Punkte auf den Vierer.“',
+    '„Zwei Jahre noch. Oder drei, wenn der Fünfer-Zähler weiter steigt.“'
+  ];
+
   function createDefaultState() {
     return {
       version: STORAGE_VERSION,
       updatedAt: new Date().toISOString(),
       subjects: createDefaultSubjects(),
-      events: []
+      events: [],
+      manualFives: 0
     };
   }
 
@@ -475,6 +491,7 @@
     SYMBOL_OPTIONS,
     ALL_GRADE_TYPES,
     EVENT_TYPES,
+    DEPRI_QUOTES,
     createDefaultSubjects,
     createDefaultState
   };

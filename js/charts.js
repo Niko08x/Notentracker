@@ -44,14 +44,14 @@
     const isPercentage = subject.mode === 'percentage';
     const isCombo = subject.mode === 'combo';
 
-    const textColor = readCssVar('--text-secondary', '#9aa6b8');
-    const gridColor = readCssVar('--border-subtle', 'rgba(255,255,255,0.08)');
-    const accentColor = readCssVar('--accent', '#16a8d6');
-    const goodColor = readCssVar('--tone-good', '#2ec27e');
-    const mediumColor = readCssVar('--tone-medium', '#f5a623');
-    const criticalColor = readCssVar('--tone-critical', '#e5534b');
-    const surfaceColor = readCssVar('--bg-elevated', '#1c212b');
-    const titleColor = readCssVar('--text-primary', '#f0f4f8');
+    const textColor = readCssVar('--text-secondary', '#8a9199');
+    const gridColor = readCssVar('--border-subtle', 'rgba(210,218,226,0.07)');
+    const accentColor = readCssVar('--accent', '#738594');
+    const goodColor = readCssVar('--tone-good', '#587d6b');
+    const mediumColor = readCssVar('--tone-medium', '#9e7d47');
+    const criticalColor = readCssVar('--tone-critical', '#b54545');
+    const surfaceColor = readCssVar('--bg-elevated', '#1b1d20');
+    const titleColor = readCssVar('--text-primary', '#d2d6db');
 
     const labels = history.map(function (h, idx) {
       const dateStr = formatShortDate(h.date);
@@ -87,7 +87,7 @@
       {
         label: isPercentage ? 'Protokoll (%)' : 'Einzelnote',
         data: values,
-        borderColor: 'rgba(148, 163, 184, 0.45)',
+        borderColor: 'rgba(130, 140, 150, 0.36)',
         borderDash: [5, 5],
         borderWidth: 1.5,
         pointBackgroundColor: pointColors,
@@ -102,7 +102,7 @@
         label: isPercentage ? 'Durchschnitt (%)' : 'Verlauf Gesamtschnitt',
         data: runningAvg,
         borderColor: accentColor,
-        backgroundColor: 'rgba(22, 168, 214, 0.10)',
+        backgroundColor: 'rgba(115, 133, 148, 0.12)',
         borderWidth: 2.5,
         pointBackgroundColor: accentColor,
         pointBorderColor: surfaceColor,
@@ -118,11 +118,11 @@
     if (isPercentage && subject.thresholds) {
       const passLine = Number(subject.thresholds.grade4 || 50);
       datasets.push({
-        label: 'Positiv-Grenze (' + passLine + ' %)',
+        label: 'Überlebensgrenze (' + passLine + ' %)',
         data: labels.map(function () {
           return passLine;
         }),
-        borderColor: 'rgba(229, 83, 75, 0.55)',
+        borderColor: 'rgba(181, 69, 69, 0.62)',
         borderDash: [3, 4],
         borderWidth: 1.25,
         pointRadius: 0,

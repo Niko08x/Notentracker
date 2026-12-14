@@ -1,118 +1,121 @@
 /* ==========================================================================
-   HTL Notentracker — Elevated Obsidian / Studio Design System
-   Dark Mode Standard mit optionalem Light Mode
+   HTL Notentracker — November-Nebel / Bleak Brutalist-Melancholic Design
+   Trostloses Aschgrau & Regentropfen (Standard) + Nebelgrau (Hell)
    ========================================================================== */
 
 :root {
   --font-display: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Dark Theme (Default) — Carbon & Obsidian Depth */
-  --bg-canvas: hsl(222, 24%, 7%);
-  --bg-ambient-1: hsla(194, 86%, 52%, 0.11);
-  --bg-ambient-2: hsla(156, 70%, 44%, 0.06);
-  --bg-sidebar: hsla(222, 22%, 9.5%, 0.92);
-  --bg-surface: hsl(222, 19%, 12%);
-  --bg-surface-2: hsl(222, 18%, 14.5%);
-  --bg-elevated: hsl(222, 17%, 16.5%);
-  --bg-hover: hsl(222, 17%, 19.5%);
-  --bg-input: hsl(222, 22%, 9.5%);
+  /* Dark Depri Theme (Default) — Nasser Asphalt, Beton & kalter Nebel */
+  --bg-canvas: hsl(215, 11%, 4.5%);
+  --bg-ambient-1: hsla(210, 14%, 34%, 0.13);
+  --bg-ambient-2: hsla(0, 38%, 26%, 0.08);
+  --bg-sidebar: hsla(215, 10%, 6.5%, 0.94);
+  --bg-surface: hsl(215, 9%, 9%);
+  --bg-surface-2: hsl(215, 8%, 11.2%);
+  --bg-elevated: hsl(215, 8%, 13.2%);
+  --bg-hover: hsl(215, 8%, 16%);
+  --bg-input: hsl(215, 11%, 6.5%);
 
-  --border-subtle: hsla(215, 28%, 85%, 0.075);
-  --border-default: hsla(215, 28%, 85%, 0.13);
-  --border-strong: hsla(215, 28%, 85%, 0.24);
+  --border-subtle: hsla(210, 12%, 72%, 0.075);
+  --border-default: hsla(210, 12%, 72%, 0.135);
+  --border-strong: hsla(210, 12%, 72%, 0.24);
 
-  --text-primary: hsl(212, 30%, 95%);
-  --text-secondary: hsl(215, 16%, 68%);
-  --text-muted: hsl(215, 13%, 49%);
+  --text-primary: hsl(210, 10%, 84%);
+  --text-secondary: hsl(212, 7%, 56%);
+  --text-muted: hsl(212, 6%, 39%);
 
-  --accent: hsl(193, 86%, 52%);
-  --accent-hover: hsl(193, 90%, 60%);
-  --accent-soft: hsla(193, 86%, 52%, 0.14);
-  --accent-text: hsl(193, 92%, 68%);
+  /* Kaltes Sturmgrau-Blau statt fröhlichem Cyan */
+  --accent: hsl(207, 18%, 52%);
+  --accent-hover: hsl(207, 20%, 60%);
+  --accent-soft: hsla(207, 18%, 52%, 0.14);
+  --accent-text: hsl(207, 20%, 72%);
 
-  /* Semantische Notenfarben */
-  --tone-good: hsl(154, 66%, 48%);
-  --tone-good-bg: hsla(154, 66%, 48%, 0.13);
-  --tone-good-text: hsl(154, 74%, 64%);
+  /* Gedämpfte, entsättigte Notenfarben — nur der Fünfer sticht wie rote Tinte hervor */
+  --tone-good: hsl(154, 24%, 44%);
+  --tone-good-bg: hsla(154, 24%, 44%, 0.13);
+  --tone-good-text: hsl(154, 26%, 62%);
 
-  --tone-medium: hsl(38, 92%, 54%);
-  --tone-medium-bg: hsla(38, 92%, 54%, 0.14);
-  --tone-medium-text: hsl(40, 96%, 68%);
+  --tone-medium: hsl(36, 40%, 48%);
+  --tone-medium-bg: hsla(36, 42%, 48%, 0.14);
+  --tone-medium-text: hsl(38, 46%, 66%);
 
-  --tone-critical: hsl(4, 80%, 58%);
-  --tone-critical-bg: hsla(4, 80%, 58%, 0.15);
-  --tone-critical-text: hsl(4, 88%, 72%);
+  --tone-critical: hsl(0, 56%, 48%);
+  --tone-critical-bg: hsla(0, 56%, 46%, 0.16);
+  --tone-critical-text: hsl(0, 68%, 68%);
 
-  --tone-neutral: hsl(215, 15%, 56%);
-  --tone-neutral-bg: hsla(215, 18%, 62%, 0.12);
-  --tone-neutral-text: hsl(215, 18%, 74%);
+  --tone-neutral: hsl(214, 8%, 48%);
+  --tone-neutral-bg: hsla(214, 10%, 54%, 0.12);
+  --tone-neutral-text: hsl(214, 9%, 66%);
 
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.26);
-  --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.36);
-  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.56);
-  --inner-highlight: inset 0 1px 0 hsla(215, 45%, 96%, 0.065);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.42);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.54);
+  --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.72);
+  --inner-highlight: inset 0 1px 0 hsla(210, 18%, 88%, 0.05);
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
   --radius-pill: 999px;
 
-  --sidebar-width: 254px;
+  --sidebar-width: 256px;
   --transition-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --transition-base: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-base: 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 [data-theme="light"] {
-  --bg-canvas: hsl(212, 28%, 96.5%);
-  --bg-ambient-1: hsla(196, 86%, 48%, 0.08);
-  --bg-ambient-2: hsla(154, 65%, 42%, 0.05);
-  --bg-sidebar: hsla(0, 0%, 100%, 0.94);
-  --bg-surface: hsl(0, 0%, 100%);
-  --bg-surface-2: hsl(212, 26%, 98%);
-  --bg-elevated: hsl(212, 26%, 97.5%);
-  --bg-hover: hsl(212, 24%, 93.5%);
-  --bg-input: hsl(212, 24%, 96.5%);
+  /* Nebelgrau / Neonröhren-Klassenzimmer-Papier */
+  --bg-canvas: hsl(210, 9%, 86%);
+  --bg-ambient-1: hsla(210, 12%, 62%, 0.16);
+  --bg-ambient-2: hsla(0, 26%, 48%, 0.06);
+  --bg-sidebar: hsla(210, 9%, 90%, 0.94);
+  --bg-surface: hsl(210, 10%, 92.5%);
+  --bg-surface-2: hsl(210, 9%, 90.5%);
+  --bg-elevated: hsl(210, 9%, 88.5%);
+  --bg-hover: hsl(210, 9%, 83.5%);
+  --bg-input: hsl(210, 10%, 88%);
 
-  --border-subtle: hsl(214, 22%, 90%);
-  --border-default: hsl(214, 20%, 84%);
-  --border-strong: hsl(214, 18%, 72%);
+  --border-subtle: hsl(210, 9%, 79%);
+  --border-default: hsl(210, 9%, 72%);
+  --border-strong: hsl(210, 8%, 58%);
 
-  --text-primary: hsl(222, 28%, 12%);
-  --text-secondary: hsl(218, 14%, 40%);
-  --text-muted: hsl(216, 12%, 55%);
+  --text-primary: hsl(215, 14%, 15%);
+  --text-secondary: hsl(214, 9%, 36%);
+  --text-muted: hsl(214, 7%, 48%);
 
-  --accent: hsl(197, 86%, 38%);
-  --accent-hover: hsl(197, 88%, 32%);
-  --accent-soft: hsla(197, 86%, 38%, 0.11);
-  --accent-text: hsl(197, 86%, 31%);
+  --accent: hsl(208, 22%, 34%);
+  --accent-hover: hsl(208, 24%, 26%);
+  --accent-soft: hsla(208, 22%, 34%, 0.12);
+  --accent-text: hsl(208, 24%, 28%);
 
-  --tone-good: hsl(154, 70%, 34%);
-  --tone-good-bg: hsla(154, 70%, 36%, 0.11);
-  --tone-good-text: hsl(154, 74%, 25%);
+  --tone-good: hsl(154, 28%, 32%);
+  --tone-good-bg: hsla(154, 28%, 32%, 0.11);
+  --tone-good-text: hsl(154, 32%, 24%);
 
-  --tone-medium: hsl(34, 92%, 42%);
-  --tone-medium-bg: hsla(36, 94%, 46%, 0.13);
-  --tone-medium-text: hsl(31, 92%, 31%);
+  --tone-medium: hsl(34, 48%, 38%);
+  --tone-medium-bg: hsla(34, 48%, 40%, 0.13);
+  --tone-medium-text: hsl(32, 54%, 28%);
 
-  --tone-critical: hsl(4, 76%, 48%);
-  --tone-critical-bg: hsla(4, 76%, 48%, 0.11);
-  --tone-critical-text: hsl(4, 78%, 37%);
+  --tone-critical: hsl(0, 62%, 42%);
+  --tone-critical-bg: hsla(0, 62%, 44%, 0.13);
+  --tone-critical-text: hsl(0, 68%, 34%);
 
-  --tone-neutral: hsl(215, 14%, 50%);
-  --tone-neutral-bg: hsl(214, 22%, 93%);
-  --tone-neutral-text: hsl(216, 14%, 38%);
+  --tone-neutral: hsl(214, 8%, 44%);
+  --tone-neutral-bg: hsl(210, 9%, 83%);
+  --tone-neutral-text: hsl(214, 9%, 34%);
 
-  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.045);
-  --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 20px 46px rgba(15, 23, 42, 0.15);
-  --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-sm: 0 2px 6px rgba(15, 20, 28, 0.06);
+  --shadow-md: 0 10px 26px rgba(15, 20, 28, 0.10);
+  --shadow-lg: 0 20px 46px rgba(15, 20, 28, 0.18);
+  --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 /* ==========================================================================
-   Reset & Ambient Canvas
+   Reset, Ambient Rain & Gloomy Vignette
    ========================================================================== */
 
 *,
@@ -132,13 +135,43 @@ body {
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
   background-image:
-    radial-gradient(ellipse 75% 42% at 55% -10%, var(--bg-ambient-1), transparent 70%),
-    radial-gradient(ellipse 45% 32% at 92% 6%, var(--bg-ambient-2), transparent 68%);
+    radial-gradient(ellipse 80% 45% at 50% -12%, var(--bg-ambient-1), transparent 72%),
+    radial-gradient(ellipse 52% 38% at 94% 96%, var(--bg-ambient-2), transparent 70%);
   background-attachment: fixed;
   color: var(--text-primary);
   line-height: 1.5;
   min-height: 100vh;
   transition: background-color var(--transition-base), color var(--transition-base);
+}
+
+/* Subtile düstere Vignette am Bildschirmrand */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+[data-theme="light"] body::after {
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(25, 32, 40, 0.14) 100%);
+}
+
+/* Regen-Canvas im Hintergrund */
+.rain-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0.72;
+  transition: opacity 400ms ease;
+}
+
+.rain-canvas.is-hidden {
+  opacity: 0;
 }
 
 button,
@@ -163,6 +196,10 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+.serif {
+  font-family: var(--font-serif);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -180,6 +217,8 @@ a {
    ========================================================================== */
 
 .app-shell {
+  position: relative;
+  z-index: 10;
   display: flex;
   min-height: 100vh;
 }
@@ -212,21 +251,23 @@ a {
 .brand-mark {
   width: 38px;
   height: 38px;
-  border-radius: 11px;
-  background: linear-gradient(145deg, var(--accent), hsl(178, 72%, 40%));
-  color: #04131a;
-  box-shadow: 0 6px 16px hsla(193, 86%, 52%, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  background: linear-gradient(155deg, hsl(212, 10%, 24%), hsl(214, 11%, 13%));
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: grid;
   place-items: center;
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 0.84rem;
-  letter-spacing: -0.02em;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
   flex-shrink: 0;
 }
 
 [data-theme="light"] .brand-mark {
-  color: #ffffff;
+  background: linear-gradient(155deg, hsl(214, 12%, 26%), hsl(214, 12%, 18%));
+  color: #e4e7eb;
 }
 
 .brand-text {
@@ -322,8 +363,75 @@ a {
 }
 
 .nav-item.active .nav-count {
-  background: hsla(193, 86%, 52%, 0.22);
+  background: var(--accent-soft);
   color: var(--accent-text);
+}
+
+.nav-count.is-critical {
+  background: var(--tone-critical-bg);
+  color: var(--tone-critical-text);
+}
+
+/* Sidebar Permanent Fünfer-Zähler */
+.sidebar-fuenfer {
+  margin-top: 16px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, var(--bg-surface-2), var(--bg-input));
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.sidebar-fuenfer:hover {
+  border-color: var(--border-strong);
+}
+
+.sidebar-fuenfer.has-fives {
+  background: linear-gradient(160deg, hsla(0, 44%, 20%, 0.34), var(--bg-input));
+  border-color: hsla(0, 56%, 48%, 0.38);
+}
+
+[data-theme="light"] .sidebar-fuenfer.has-fives {
+  background: linear-gradient(160deg, hsla(0, 52%, 48%, 0.14), var(--bg-surface));
+  border-color: hsla(0, 58%, 44%, 0.36);
+}
+
+.sidebar-fuenfer-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sidebar-fuenfer-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.sidebar-fuenfer.has-fives .sidebar-fuenfer-label {
+  color: var(--tone-critical-text);
+}
+
+.sidebar-fuenfer-num {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+
+.sidebar-fuenfer.has-fives .sidebar-fuenfer-num {
+  color: var(--tone-critical-text);
+}
+
+.sidebar-fuenfer-sub {
+  margin-top: 5px;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  line-height: 1.35;
 }
 
 .sidebar-spacer {
@@ -365,13 +473,15 @@ a {
 }
 
 .sidebar-btn svg,
-[data-theme-icon] svg {
+[data-theme-icon] svg,
+[data-rain-icon] svg {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
 }
 
-[data-theme-icon] {
+[data-theme-icon],
+[data-rain-icon] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -409,13 +519,14 @@ a {
   background: var(--bg-sidebar);
   border-bottom: 1px solid var(--border-subtle);
   padding: 8px 14px;
-  gap: 8px;
+  gap: 6px;
 }
 
 .mobile-nav .nav-item {
   flex: 1;
   justify-content: center;
-  padding: 8px 10px;
+  padding: 8px 8px;
+  font-size: 0.82rem;
 }
 
 .mobile-nav .nav-item.active::before {
@@ -426,7 +537,7 @@ a {
 .main-content {
   flex: 1;
   min-width: 0;
-  padding: 30px 36px 64px;
+  padding: 28px 36px 64px;
   max-width: 1380px;
   margin: 0 auto;
   width: 100%;
@@ -442,7 +553,7 @@ a {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .page-title {
@@ -503,21 +614,22 @@ a {
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
-  border-color: transparent;
-  color: #04131a;
-  box-shadow: 0 6px 18px hsla(193, 86%, 52%, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  background: linear-gradient(180deg, hsl(208, 16%, 34%), hsl(210, 15%, 24%));
+  border-color: hsla(210, 18%, 74%, 0.24);
+  color: hsl(210, 14%, 92%);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 [data-theme="light"] .btn-primary {
-  color: #ffffff;
-  background: linear-gradient(180deg, hsl(197, 86%, 42%), var(--accent));
+  color: #edf0f2;
+  background: linear-gradient(180deg, hsl(212, 16%, 30%), hsl(212, 16%, 22%));
+  border-color: transparent;
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
-  border-color: transparent;
-  box-shadow: 0 8px 22px hsla(193, 86%, 52%, 0.34);
+  background: linear-gradient(180deg, hsl(208, 18%, 40%), hsl(210, 16%, 29%));
+  border-color: hsla(210, 20%, 82%, 0.34);
+  box-shadow: var(--shadow-md);
 }
 
 .btn-ghost {
@@ -536,14 +648,14 @@ a {
 
 .btn-danger {
   background: var(--tone-critical-bg);
-  border-color: transparent;
+  border-color: hsla(0, 56%, 48%, 0.28);
   box-shadow: none;
   color: var(--tone-critical-text);
 }
 
 .btn-danger:hover {
   background: var(--tone-critical);
-  color: #ffffff;
+  color: #f4eeee;
 }
 
 .btn-sm {
@@ -559,20 +671,20 @@ a {
 }
 
 /* ==========================================================================
-   Dashboard Hero Banner (GPA Gauge Ring + Stat Deck)
+   Dashboard Hero Banner (GPA Gauge Ring + Fünfer-Zähler + Stat Deck)
    ========================================================================== */
 
-.dashboard-hero {
+.dashboard-hero-top {
   display: grid;
-  grid-template-columns: minmax(290px, 1.18fr) minmax(0, 1.82fr);
+  grid-template-columns: minmax(290px, 1fr) minmax(320px, 1.28fr);
   gap: 16px;
-  margin-bottom: 24px;
+  margin-bottom: 14px;
 }
 
 .hero-gpa-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(145deg, var(--bg-surface-2), var(--bg-surface));
+  background: linear-gradient(150deg, var(--bg-surface-2), var(--bg-surface));
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xl);
   padding: 22px 24px;
@@ -646,19 +758,21 @@ a {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+  flex: 1;
 }
 
 .hero-stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+  margin-bottom: 24px;
 }
 
 .kpi-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 18px 19px;
+  padding: 17px 19px;
   box-shadow: var(--shadow-sm), var(--inner-highlight);
   display: flex;
   flex-direction: column;
@@ -689,7 +803,7 @@ a {
 .kpi-value {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 1.65rem;
+  font-size: 1.55rem;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -714,6 +828,11 @@ a {
   background: linear-gradient(90deg, var(--accent), var(--tone-good));
   transition: width 320ms ease;
 }
+
+.mini-progress-fill.hope-good { background: var(--tone-good); }
+.mini-progress-fill.hope-neutral { background: var(--accent); }
+.mini-progress-fill.hope-medium { background: var(--tone-medium); }
+.mini-progress-fill.hope-critical { background: var(--tone-critical); }
 
 /* Semantic text & badges */
 .tone-good { color: var(--tone-good-text); }
@@ -1255,7 +1374,7 @@ a {
 .breakdown-bar-fill {
   height: 100%;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--accent), hsl(172, 72%, 46%));
+  background: linear-gradient(90deg, var(--accent), var(--tone-good));
   transition: width 300ms ease;
 }
 
@@ -1998,11 +2117,596 @@ a {
 }
 
 /* ==========================================================================
+   Depri Realitätscheck-Quote Bar
+   ========================================================================== */
+
+.depri-quote-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 16px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--bg-surface-2), var(--bg-surface));
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--text-muted);
+}
+
+.depri-quote-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.96rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.depri-quote-refresh {
+  flex-shrink: 0;
+  font-size: 0.74rem;
+  padding: 4px 10px;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Hero Fünfer-Zähler Card (Dashboard & Zeugnis)
+   ========================================================================== */
+
+.hero-fuenfer-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(150deg, var(--bg-surface-2), var(--bg-surface));
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  padding: 20px 24px;
+  box-shadow: var(--shadow-md), var(--inner-highlight);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hero-fuenfer-card.has-fives {
+  background: linear-gradient(150deg, hsla(0, 42%, 17%, 0.42), var(--bg-surface) 75%);
+  border-color: hsla(0, 56%, 48%, 0.42);
+}
+
+[data-theme="light"] .hero-fuenfer-card.has-fives {
+  background: linear-gradient(150deg, hsla(0, 52%, 48%, 0.14), var(--bg-surface) 75%);
+  border-color: hsla(0, 62%, 42%, 0.36);
+}
+
+.fuenfer-top-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.fuenfer-main-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.fuenfer-big-num {
+  font-family: var(--font-mono);
+  font-size: 2.75rem;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  color: var(--text-primary);
+}
+
+.hero-fuenfer-card.has-fives .fuenfer-big-num {
+  color: var(--tone-critical-text);
+}
+
+.fuenfer-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fuenfer-unit-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.fuenfer-unit-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* Manual Tally Controls */
+.fuenfer-manual-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.fuenfer-manual-label {
+  font-size: 0.67rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.fuenfer-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+}
+
+.fuenfer-step-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: grid;
+  place-items: center;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.fuenfer-step-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.fuenfer-step-btn.is-add:hover {
+  background: var(--tone-critical-bg);
+  color: var(--tone-critical-text);
+}
+
+.fuenfer-step-val {
+  min-width: 24px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Tally Marks Strip (Strichliste) */
+.tally-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 26px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px dashed var(--border-default);
+}
+
+.tally-empty {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.tally-group-svg {
+  height: 20px;
+  width: auto;
+  display: block;
+}
+
+.fuenfer-verdict {
+  margin: 0;
+  font-size: 0.81rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.fuenfer-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   VIEW 4: ZEUGNIS (Offizielles HTL-Zeugnis-Dokument)
+   ========================================================================== */
+
+.zeugnis-sheet {
+  position: relative;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 32px 34px 30px;
+  box-shadow: var(--shadow-lg), var(--inner-highlight);
+  margin-bottom: 22px;
+  overflow: hidden;
+}
+
+/* Klassischer doppelter Urkunden-Innenrahmen */
+.zeugnis-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: calc(var(--radius-lg) - 5px);
+  pointer-events: none;
+}
+
+.zeugnis-doc-header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.zeugnis-institution {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.zeugnis-doc-title {
+  margin: 6px 0 4px;
+  font-family: var(--font-serif);
+  font-size: 2.05rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+.zeugnis-doc-sub {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.94rem;
+  color: var(--text-secondary);
+}
+
+/* Amtlicher Stempel */
+.zeugnis-stamp {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border: 2px solid var(--border-strong);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+  opacity: 0.88;
+  user-select: none;
+  margin-top: 6px;
+}
+
+.zeugnis-stamp.tone-critical {
+  border-color: var(--tone-critical);
+  color: var(--tone-critical-text);
+  background: var(--tone-critical-bg);
+}
+
+.zeugnis-stamp.tone-medium {
+  border-color: var(--tone-medium);
+  color: var(--tone-medium-text);
+  background: var(--tone-medium-bg);
+}
+
+.zeugnis-stamp.tone-good {
+  border-color: var(--tone-good);
+  color: var(--tone-good-text);
+  background: var(--tone-good-bg);
+}
+
+.zeugnis-stamp.tone-neutral {
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+}
+
+/* Zeugnis Kennzahlen-Streifen */
+.zeugnis-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.zeugnis-metric {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.zeugnis-metric-label {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.zeugnis-metric-val {
+  font-family: var(--font-mono);
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* Notenverteilung */
+.dist-bar-wrap {
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+}
+
+.dist-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.dist-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.dist-track {
+  display: flex;
+  height: 8px;
+  width: 100%;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--bg-elevated);
+  gap: 2px;
+}
+
+.dist-seg {
+  height: 100%;
+  transition: width 300ms ease;
+}
+
+.dist-seg.g1 { background: var(--tone-good); }
+.dist-seg.g2 { background: hsla(154, 24%, 44%, 0.65); }
+.dist-seg.g3 { background: var(--tone-medium); }
+.dist-seg.g4 { background: hsla(20, 46%, 46%, 0.85); }
+.dist-seg.g5 { background: var(--tone-critical); }
+.dist-seg.gopen { background: var(--border-default); }
+
+/* Zeugnis-Tabelle */
+.zeugnis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.zeugnis-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--border-default);
+  white-space: nowrap;
+}
+
+.zeugnis-table td {
+  padding: 12px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.zeugnis-table tbody tr {
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.zeugnis-table tbody tr:hover {
+  background: var(--bg-elevated);
+}
+
+.zeugnis-table tbody tr.zeugnis-row-critical {
+  background: hsla(0, 56%, 44%, 0.10);
+}
+
+.zeugnis-table tbody tr.zeugnis-row-critical:hover {
+  background: hsla(0, 56%, 44%, 0.17);
+}
+
+.zeugnis-table tbody tr.zeugnis-row-warn {
+  background: hsla(36, 40%, 44%, 0.07);
+}
+
+.zeugnis-table tbody tr.zeugnis-row-warn:hover {
+  background: hsla(36, 40%, 44%, 0.13);
+}
+
+.zeugnis-subj-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.zeugnis-subj-sub {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.zeugnis-grade-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.zeugnis-grade-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.zeugnis-grade-num.tone-good { background: var(--tone-good-bg); color: var(--tone-good-text); }
+.zeugnis-grade-num.tone-medium { background: var(--tone-medium-bg); color: var(--tone-medium-text); }
+.zeugnis-grade-num.tone-critical { background: var(--tone-critical-bg); color: var(--tone-critical-text); }
+.zeugnis-grade-num.tone-neutral { background: var(--tone-neutral-bg); color: var(--tone-neutral-text); }
+
+.zeugnis-grade-word {
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+}
+
+.zeugnis-grade-word.is-five {
+  font-weight: 600;
+  color: var(--tone-critical-text);
+}
+
+/* Klausel & Unterschriften */
+.zeugnis-footer {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-default);
+}
+
+.zeugnis-clause {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 24px;
+}
+
+.zeugnis-clause.is-critical {
+  border-color: hsla(0, 56%, 48%, 0.36);
+  background: hsla(0, 44%, 20%, 0.22);
+}
+
+[data-theme="light"] .zeugnis-clause.is-critical {
+  background: hsla(0, 56%, 46%, 0.08);
+}
+
+.zeugnis-clause-title {
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.zeugnis-clause-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.zeugnis-signatures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 26px;
+}
+
+.sig-line {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 7px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Fünfer-Akten / Chronik der Niederlagen */
+.fetzen-log-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.fetzen-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid hsla(0, 56%, 48%, 0.28);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.fetzen-card:hover {
+  border-color: var(--tone-critical);
+  background: hsla(0, 46%, 22%, 0.22);
+}
+
+.fetzen-card-info {
+  min-width: 0;
+}
+
+.fetzen-card-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fetzen-card-meta {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
 
 @media (max-width: 1160px) {
-  .dashboard-hero {
+  .dashboard-hero-top {
     grid-template-columns: 1fr;
   }
   .detail-workspace {
@@ -2032,6 +2736,12 @@ a {
   .hero-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .zeugnis-metrics-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .zeugnis-sheet {
+    padding: 22px 18px;
+  }
   .combo-grid {
     grid-template-columns: 1fr;
   }
@@ -2046,8 +2756,23 @@ a {
     align-items: flex-start;
     padding: 18px;
   }
+  .fuenfer-top-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .fuenfer-manual-box {
+    align-items: flex-start;
+  }
   .hero-stat-grid {
     grid-template-columns: 1fr;
+  }
+  .zeugnis-signatures {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .depri-quote-bar {
+    flex-direction: column;
+    align-items: flex-start;
   }
   .form-grid {
     grid-template-columns: 1fr;
@@ -2070,5 +2795,66 @@ a {
   .mode-switch-btn {
     font-size: 0.75rem;
     padding: 8px 6px;
+  }
+}
+
+/* ==========================================================================
+   Print Stylesheet (Sauberer Ausdruck fürs HTL-Zeugnis)
+   ========================================================================== */
+
+@media print {
+  .rain-canvas,
+  body::after,
+  .sidebar,
+  .mobile-bar,
+  .mobile-nav,
+  .page-header .header-actions,
+  .no-print,
+  .toast-container,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .main-content {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .zeugnis-sheet {
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+    border: 2px solid #222222 !important;
+    padding: 24px !important;
+  }
+
+  .zeugnis-sheet::before {
+    border-color: #999999 !important;
+  }
+
+  .zeugnis-metric,
+  .dist-bar-wrap,
+  .zeugnis-clause {
+    background: #f5f5f5 !important;
+    border-color: #cccccc !important;
+  }
+
+  .zeugnis-table th,
+  .zeugnis-table td {
+    color: #111111 !important;
+    border-color: #cccccc !important;
+  }
+
+  .zeugnis-subj-sub,
+  .zeugnis-institution,
+  .zeugnis-doc-sub,
+  .zeugnis-metric-label,
+  .sig-line {
+    color: #444444 !important;
   }
 }

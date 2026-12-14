@@ -141,11 +141,17 @@
           })
       : [];
 
+    const manualFives =
+      candidate.manualFives !== undefined && candidate.manualFives !== null && !Number.isNaN(Number(candidate.manualFives))
+        ? Math.max(0, Math.floor(Number(candidate.manualFives)))
+        : 0;
+
     return {
       version: global.HTLDefaults.STORAGE_VERSION,
       updatedAt: candidate.updatedAt || new Date().toISOString(),
       subjects: subjects,
-      events: events
+      events: events,
+      manualFives: manualFives
     };
   }
 
@@ -248,6 +254,25 @@
     }
   }
 
+  const RAIN_KEY = 'htl_notentracker_rain';
+
+  function loadRainEnabled() {
+    try {
+      const saved = global.localStorage.getItem(RAIN_KEY);
+      return saved === null ? true : saved === '1';
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function saveRainEnabled(enabled) {
+    try {
+      global.localStorage.setItem(RAIN_KEY, enabled ? '1' : '0');
+    } catch (e) {
+      // Ignorieren
+    }
+  }
+
   function generateId(prefix) {
     return (prefix || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
   }
@@ -262,6 +287,8 @@
     resetToDefaults,
     loadTheme,
     saveTheme,
+    loadRainEnabled,
+    saveRainEnabled,
     generateId
   };
 })(window);
